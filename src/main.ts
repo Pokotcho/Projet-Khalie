@@ -11,10 +11,11 @@ import points from "./views/points.html?raw";
 import baseDeDonnees from "./views/base-de-donnees.html?raw";
 import evenements from "./views/evenements.html?raw";
 import bets from "./views/bets.html?raw";
+import moderation from "./views/moderation.html?raw";
 
 type Role = "streamer" | "bot";
 type Level = "everyone" | "moderator" | "streamer";
-type Tab = "chat" | "commands" | "auto" | "points" | "bets" | "database" | "events";
+type Tab = "chat" | "commands" | "auto" | "moderation" | "points" | "bets" | "database" | "events";
 
 const ROLES: Role[] = ["streamer", "bot"];
 const ROLE_LABEL: Record<Role, string> = { streamer: "STREAMER", bot: "BOT" };
@@ -82,7 +83,8 @@ interface BotCommand {
     | "bet_win"
     | "bet_cancel"
     | "vote"
-    | "bet_info";
+    | "bet_info"
+    | "permit";
 }
 interface AutoSettings {
   enabled: boolean;
@@ -108,6 +110,26 @@ interface BotConfig {
   events: EventSettings;
   throne: ThroneSettings;
   bets: BetSettings;
+  raid: RaidSettings;
+  links: LinkSettings;
+}
+
+interface LinkSettings {
+  enabled: boolean;
+  timeout_secs: number;
+  permit_secs: number;
+  exempt_moderators: boolean;
+  exempt_vips: boolean;
+  warn_enabled: boolean;
+  warn_message: string;
+  warn_reply_as: Role;
+  allowed_domains: string[];
+}
+
+interface RaidSettings {
+  enabled: boolean;
+  min_viewers: number;
+  delay_secs: number;
 }
 
 interface EventSettings {
@@ -202,20 +224,31 @@ interface ViewersPage {
 // Commandes qui agissent en silence : pas de texte de réponse.
 const SILENT_KINDS: BotCommand["kind"][] = [
   "title", "category", "shoutout",
-  "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info",
+  "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info", "permit",
 ];
 // Commandes qui ne peuvent pas être ouvertes à tout le monde.
 const MOD_ONLY_KINDS: BotCommand["kind"][] = [
   "counter_reset", "title", "category", "shoutout", "give", "take",
-  "bet", "bet_end", "bet_win", "bet_cancel",
+  "bet", "bet_end", "bet_win", "bet_cancel", "permit",
+];
+// Commandes réservées à la modération : rangées dans l'onglet Modération.
+const MODERATION_KINDS: BotCommand["kind"][] = [
+  "counter_reset", "title", "category", "shoutout", "clip",
+  "give", "take", "bet", "bet_end", "bet_win", "bet_cancel", "permit",
 ];
 // Commandes rangées dans l'onglet Points (avec toutes les commandes qui ont un coût).
 const POINTS_KINDS: BotCommand["kind"][] = [
-  "follow", "give", "take", "streak", "best_streak", "points", "points_list",
-  "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info",
+  "streak", "best_streak", "points", "points_list", "vote", "bet_info",
 ];
 
-const isPointsCommand = (c: BotCommand) => POINTS_KINDS.includes(c.kind) || c.cost > 0;
+const isModerationCommand = (c: BotCommand) => MODERATION_KINDS.includes(c.kind);
+const isPointsCommand = (c: BotCommand) =>
+  !isModerationCommand(c) && (POINTS_KINDS.includes(c.kind) || c.cost > 0);
+
+// Onglet où se range une commande.
+type CommandTab = "commands" | "moderation" | "points";
+const commandTab = (c: BotCommand): CommandTab =>
+  isModerationCommand(c) ? "moderation" : isPointsCommand(c) ? "points" : "commands";
 
 const KIND_HINT: Partial<Record<BotCommand["kind"], string>> = {
   list: "Liste des commandes accessibles à tous.",
@@ -238,6 +271,7 @@ const KIND_HINT: Partial<Record<BotCommand["kind"], string>> = {
   bet_cancel: "Annule le bet et rend toutes les mises.",
   vote: "Usage : !vote A 100 (ou !vote A tout). Mise des points sur une réponse du bet en cours.",
   bet_info: "Affiche le bet en cours, les cotes et la mise du viewer.",
+  permit: "Usage : !permit @pseudo. Autorise ce viewer à poster des liens pendant la durée réglée dans la carte Liens, sans message dans le chat.",
 };
 
 // --- État de l'interface ---
@@ -314,12 +348,18 @@ function render() {
   $("#tab-database").classList.toggle("active", currentTab === "database");
   $("#bets-section").hidden = !(both && currentTab === "bets");
   $("#tab-bets").classList.toggle("active", currentTab === "bets");
+  $("#moderation-section").hidden = !(both && currentTab === "moderation");
+  $("#tab-moderation").classList.toggle("active", currentTab === "moderation");
 }
 
 function switchTab(tab: Tab) {
   currentTab = tab;
   render();
   if (tab === "commands") loadCommands();
+  if (tab === "moderation") {
+    loadModerationCommands();
+    loadLinks();
+  }
   if (tab === "auto") loadAuto();
   if (tab === "points") loadPoints();
   if (tab === "bets") loadBets();
@@ -424,6 +464,100 @@ function labelled(text: string, control: HTMLElement): HTMLLabelElement {
   return label;
 }
 
+// --- Cartes repliables ---
+// Une carte repliable : son titre (h2) devient un en-tête cliquable, le reste est caché ou affiché.
+function makeCollapsible(card: HTMLElement, startOpen: boolean) {
+  const title = card.querySelector<HTMLElement>(":scope > h2");
+  if (!title || card.classList.contains("collapsible")) return;
+  card.classList.add("collapsible");
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+  while (title.nextSibling) body.append(title.nextSibling); // déplace les éléments, ids et écouteurs conservés
+  card.append(body);
+
+  const chevron = document.createElement("span");
+  chevron.className = "fold-chevron";
+  chevron.textContent = ">";
+  title.prepend(chevron);
+  title.classList.add("card-title");
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+
+  const apply = (open: boolean) => {
+    card.classList.toggle("open", open);
+    body.hidden = !open;
+    title.setAttribute("aria-expanded", String(open));
+  };
+  apply(startOpen);
+
+  const flip = () => apply(!card.classList.contains("open"));
+  title.addEventListener("click", flip);
+  title.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      flip();
+    }
+  });
+}
+
+// Cartes à replier : un élément de la carte, et si elle est ouverte au départ.
+const COLLAPSIBLE_CARDS: [selector: string, open: boolean][] = [
+  ["#new-add", false], // Ajouter une commande simple
+  ["#bot-log", false], // Journal du bot
+  ["#auto-new-add", false], // Ajouter un message automatique
+  ["#points-save", false], // Réglages des points
+  ["#pcmd-add", false], // Ajouter une commande payante
+  ["#events-save", false], // Nouveau follower
+  ["#raid-save", false], // Raid
+  ["#links-save", true], // Liens
+  ["#throne-save", false], // Dons Throne
+  ["#bet-new-add", true], // Nouveau bet
+  ["#bet-save", false], // Réglages des bets
+  ["#bet-save-messages", false], // Messages du bet
+];
+
+function initCollapsibleCards() {
+  for (const [selector, open] of COLLAPSIBLE_CARDS) {
+    const card = document.querySelector<HTMLElement>(selector)?.closest<HTMLElement>(".card");
+    if (card) makeCollapsible(card, open);
+  }
+}
+
+// --- Lignes repliables ---
+// Lignes ouvertes (par clé) : elles restent ouvertes quand une liste est rechargée.
+const OPEN_ROWS = new Set<string>();
+
+// Transforme une ligne en « en-tête sur une seule ligne + corps affiché à la demande ».
+// Un clic sur le chevron ou sur une zone vide de l'en-tête ouvre / ferme le corps.
+function foldRow(row: HTMLElement, head: HTMLElement, body: HTMLElement, getKey: () => string) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "fold-toggle";
+  toggle.textContent = ">";
+
+  const apply = (open: boolean) => {
+    row.classList.toggle("open", open);
+    body.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.title = open ? "Replier" : "Déplier";
+  };
+  apply(OPEN_ROWS.has(getKey()));
+
+  const flip = () => {
+    const open = !row.classList.contains("open");
+    apply(open);
+    if (open) OPEN_ROWS.add(getKey());
+    else OPEN_ROWS.delete(getKey());
+  };
+  toggle.addEventListener("click", flip);
+  head.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("input, button, select, textarea")) return;
+    flip();
+  });
+  head.prepend(toggle);
+}
+
 function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", withCost = false,): HTMLElement {
   const status = $(statusSelector);
   let currentName = cmd.name;
@@ -433,7 +567,7 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
   const row = document.createElement("div");
   row.className = cmd.enabled ? "cmd" : "cmd disabled";
 
-  // En-tête : case à cocher, nom modifiable, suppression (commandes créées seulement).
+  // En-tête sur une ligne : case à cocher, nom, accès, coût, aperçu de la réponse, suppression.
   const head = document.createElement("div");
   head.className = "cmd-head";
 
@@ -442,19 +576,30 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
   enabled.checked = cmd.enabled;
   enabled.title = "Activer / désactiver cette commande";
 
-  const bang = document.createElement("strong");
-  bang.textContent = "!";
+  const label = document.createElement("strong");
+  label.className = "cmd-label";
+  label.textContent = `!${cmd.name}`;
 
-  const nameInput = document.createElement("input");
-  nameInput.className = "name-input";
-  nameInput.value = cmd.name;
-  nameInput.maxLength = 25;
-  nameInput.title = "Nom de la commande (modifiable, puis Enregistrer)";
+  const levelTag = document.createElement("span");
+  levelTag.className = "cmd-tag";
+  levelTag.textContent = LEVEL_LABEL[cmd.level];
 
-  const spacer = document.createElement("span");
-  spacer.className = "spacer";
+  const costTag = document.createElement("span");
+  costTag.className = "cmd-tag";
 
-  head.append(enabled, bang, nameInput, spacer);
+  const preview = document.createElement("span");
+  preview.className = "cmd-preview";
+
+  const refreshHead = (c: BotCommand) => {
+    label.textContent = `!${c.name}`;
+    levelTag.textContent = LEVEL_LABEL[c.level];
+    costTag.textContent = `${c.cost} pts`;
+    costTag.hidden = !(withCost && c.cost > 0);
+    preview.textContent = SILENT_KINDS.includes(c.kind) ? "" : c.response;
+  };
+  refreshHead(cmd);
+
+  head.append(enabled, label, levelTag, costTag, preview);
 
   if (!cmd.builtin) {
     const del = document.createElement("button");
@@ -463,6 +608,7 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
     del.addEventListener("click", async () => {
       try {
         await invoke("bot_delete_command", { name: currentName });
+        OPEN_ROWS.delete(`cmd:${currentName}`);
         status.textContent = `!${currentName} supprimée`;
         await refreshCommandLists();
       } catch (e) {
@@ -472,7 +618,20 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
     head.append(del);
   }
 
-  row.append(head);
+  // Corps (replié par défaut) : nom, explication, réponse, réglages, bouton Enregistrer.
+  const body = document.createElement("div");
+  body.className = "cmd-body";
+
+  const nameInput = document.createElement("input");
+  nameInput.className = "name-input";
+  nameInput.value = cmd.name;
+  nameInput.maxLength = 25;
+  nameInput.title = "Nom de la commande (modifiable, puis Enregistrer)";
+
+  const nameRow = document.createElement("div");
+  nameRow.className = "field-row";
+  nameRow.append(labelled("Nom : !", nameInput));
+  body.append(nameRow);
 
   // Explication du rôle de la commande.
   const hintText = KIND_HINT[cmd.kind];
@@ -480,7 +639,7 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
     const hint = document.createElement("p");
     hint.className = "hint";
     hint.textContent = hintText;
-    row.append(hint);
+    body.append(hint);
   }
 
   // Zone de texte de la réponse (absente pour les commandes silencieuses).
@@ -549,15 +708,22 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
         command: updated,
         newName: nameInput.value,
       });
+
+      // Si la commande est renommée, sa ligne ouverte garde son état.
+      if (finalName !== currentName && OPEN_ROWS.delete(`cmd:${currentName}`)) {
+        OPEN_ROWS.add(`cmd:${finalName}`);
+      }
       currentName = finalName;
       nameInput.value = finalName;
+      updated.name = finalName;
+      refreshHead(updated);
       row.classList.toggle("disabled", !enabled.checked);
       status.textContent = `!${finalName} enregistrée`;
 
       // Une commande qui gagne ou perd son coût change d'onglet.
-      const wasPoints = isPointsCommand({ ...cmd, cost: savedCost });
+      const before = commandTab({ ...cmd, cost: savedCost });
       savedCost = updated.cost;
-      if (isPointsCommand(updated) !== wasPoints) {
+      if (commandTab(updated) !== before) {
         await refreshCommandLists();
       }
     } catch (e) {
@@ -569,7 +735,9 @@ function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", w
   enabled.addEventListener("change", save);
   saveBtn.addEventListener("click", save);
 
-  row.append(response, options, saveBtn);
+  body.append(response, options, saveBtn);
+  row.append(head, body);
+  foldRow(row, head, body, () => `cmd:${currentName}`);
   return row;
 }
 
@@ -580,8 +748,17 @@ async function loadCommands() {
 
   const list = $("#commands-list");
   list.replaceChildren();
-  for (const cmd of config.commands.filter((c) => !isPointsCommand(c))) {
+  for (const cmd of config.commands.filter((c) => commandTab(c) === "commands")) {
     list.appendChild(buildCommandRow(cmd));
+  }
+}
+
+async function loadModerationCommands() {
+  const config = await invoke<BotConfig>("bot_get_state");
+  const list = $("#moderation-commands-list");
+  list.replaceChildren();
+  for (const cmd of config.commands.filter((c) => commandTab(c) === "moderation")) {
+    list.appendChild(buildCommandRow(cmd, "#moderation-commands-status"));
   }
 }
 
@@ -589,13 +766,14 @@ async function loadPointsCommands() {
   const config = await invoke<BotConfig>("bot_get_state");
   const list = $("#points-commands-list");
   list.replaceChildren();
-  for (const cmd of config.commands.filter(isPointsCommand)) {
+  for (const cmd of config.commands.filter((c) => commandTab(c) === "points")) {
     list.appendChild(buildCommandRow(cmd, "#points-commands-status", true));
   }
 }
 
 async function refreshCommandLists() {
   await loadCommands();
+  await loadModerationCommands();
   await loadPointsCommands();
 }
 
@@ -715,14 +893,23 @@ function buildAutoRow(msg: AutoMessage): HTMLElement {
   enabled.checked = msg.enabled;
   enabled.title = "Activer / désactiver ce message";
 
+  const label = document.createElement("strong");
+  label.className = "cmd-label";
+  label.textContent = msg.name;
+
+  const everyTag = document.createElement("span");
+  everyTag.className = "cmd-tag";
+  everyTag.textContent = `toutes les ${msg.interval_min} min`;
+
+  const preview = document.createElement("span");
+  preview.className = "cmd-preview";
+  preview.textContent = msg.text;
+
   const nameInput = document.createElement("input");
   nameInput.className = "name-input";
   nameInput.value = msg.name;
   nameInput.maxLength = 40;
   nameInput.title = "Nom du message (pour te repérer)";
-
-  const spacer = document.createElement("span");
-  spacer.className = "spacer";
 
   const del = document.createElement("button");
   del.className = "btn-small";
@@ -730,6 +917,7 @@ function buildAutoRow(msg: AutoMessage): HTMLElement {
   del.addEventListener("click", async () => {
     try {
       await invoke("bot_auto_delete", { id: msg.id });
+      OPEN_ROWS.delete(`auto:${msg.id}`);
       status.textContent = `« ${msg.name} » supprimé`;
       await loadAuto();
     } catch (e) {
@@ -737,7 +925,7 @@ function buildAutoRow(msg: AutoMessage): HTMLElement {
     }
   });
 
-  head.append(enabled, nameInput, spacer, del);
+  head.append(enabled, label, everyTag, preview, del);
 
   const text = document.createElement("textarea");
   text.className = "auto-textarea";
@@ -777,6 +965,9 @@ function buildAutoRow(msg: AutoMessage): HTMLElement {
     };
     try {
       await invoke("bot_auto_update", { message: updated });
+      label.textContent = updated.name;
+      everyTag.textContent = `toutes les ${updated.interval_min} min`;
+      preview.textContent = updated.text;
       row.classList.toggle("disabled", !enabled.checked);
       status.textContent = `« ${updated.name} » enregistré`;
     } catch (e) {
@@ -788,7 +979,15 @@ function buildAutoRow(msg: AutoMessage): HTMLElement {
   enabled.addEventListener("change", save);
   saveBtn.addEventListener("click", save);
 
-  row.append(head, text, options, saveBtn);
+  const body = document.createElement("div");
+  body.className = "cmd-body";
+  const nameRow = document.createElement("div");
+  nameRow.className = "field-row";
+  nameRow.append(labelled("Nom", nameInput));
+  body.append(nameRow, text, options, saveBtn);
+
+  row.append(head, body);
+  foldRow(row, head, body, () => `auto:${msg.id}`);
   return row;
 }
 
@@ -960,6 +1159,137 @@ async function loadEvents() {
   $<HTMLInputElement>("#events-only-live").checked = ev.only_when_live;
   $<HTMLTextAreaElement>("#events-follow-message").value = ev.follow_message;
   $<HTMLSelectElement>("#events-reply-as").value = ev.reply_as;
+
+  $<HTMLInputElement>("#raid-enabled").checked = config.raid.enabled;
+  $<HTMLInputElement>("#raid-min-viewers").value = String(config.raid.min_viewers);
+  $<HTMLInputElement>("#raid-delay").value = String(config.raid.delay_secs);
+}
+
+// --- Liens ---
+// Liste blanche en cours d'édition (enregistrée avec le bouton Enregistrer).
+let linkDomains: string[] = [];
+
+function renderLinkDomains() {
+  const list = $("#links-domains");
+  list.replaceChildren();
+
+  if (linkDomains.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "hint";
+    empty.textContent = "Aucun site autorisé : tous les liens seront bloqués.";
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const domain of linkDomains) {
+    const item = document.createElement("li");
+    item.className = "domain-item";
+
+    const name = document.createElement("span");
+    name.textContent = domain; // textContent : jamais de HTML
+
+    const remove = document.createElement("button");
+    remove.className = "btn-small";
+    remove.textContent = "Retirer";
+    remove.addEventListener("click", () => {
+      linkDomains = linkDomains.filter((d) => d !== domain);
+      renderLinkDomains();
+      $("#links-status").textContent = `${domain} retiré : clique sur Enregistrer.`;
+    });
+
+    item.append(name, remove);
+    list.appendChild(item);
+  }
+}
+
+async function addLinkDomain() {
+  const status = $("#links-status");
+  const input = $<HTMLInputElement>("#links-domain-new");
+  try {
+    const domain = await invoke<string>("links_normalize_domain", { input: input.value });
+    if (linkDomains.includes(domain)) {
+      status.textContent = `${domain} est déjà dans la liste.`;
+      return;
+    }
+    linkDomains = [...linkDomains, domain].sort();
+    input.value = "";
+    renderLinkDomains();
+    status.textContent = `${domain} ajouté : clique sur Enregistrer.`;
+  } catch (e) {
+    status.textContent = `Erreur : ${e}`;
+  }
+}
+
+function collectLinkSettings(): LinkSettings {
+  return {
+    enabled: $<HTMLInputElement>("#links-enabled").checked,
+    timeout_secs: Number($<HTMLInputElement>("#links-timeout").value) || 0,
+    permit_secs: Number($<HTMLInputElement>("#links-permit").value) || 0,
+    exempt_moderators: $<HTMLInputElement>("#links-exempt-mods").checked,
+    exempt_vips: $<HTMLInputElement>("#links-exempt-vips").checked,
+    warn_enabled: $<HTMLInputElement>("#links-warn-enabled").checked,
+    warn_message: $<HTMLTextAreaElement>("#links-warn-message").value,
+    warn_reply_as: $<HTMLSelectElement>("#links-warn-reply-as").value as Role,
+    allowed_domains: linkDomains,
+  };
+}
+
+async function saveLinkSettings() {
+  const status = $("#links-status");
+  try {
+    await invoke("bot_links_set_settings", { settings: collectLinkSettings() });
+    await loadLinks(); // relit la liste telle que l'application l'a enregistrée
+    status.textContent = "Enregistré";
+  } catch (e) {
+    status.textContent = `Erreur : ${e}`;
+  }
+}
+
+async function loadLinks() {
+  const config = await invoke<BotConfig>("bot_get_state");
+  const l = config.links;
+  $<HTMLInputElement>("#links-enabled").checked = l.enabled;
+  $<HTMLInputElement>("#links-timeout").value = String(l.timeout_secs);
+  $<HTMLInputElement>("#links-permit").value = String(l.permit_secs);
+  $<HTMLInputElement>("#links-exempt-mods").checked = l.exempt_moderators;
+  $<HTMLInputElement>("#links-exempt-vips").checked = l.exempt_vips;
+  $<HTMLInputElement>("#links-warn-enabled").checked = l.warn_enabled;
+  $<HTMLTextAreaElement>("#links-warn-message").value = l.warn_message;
+  $<HTMLSelectElement>("#links-warn-reply-as").value = l.warn_reply_as;
+  linkDomains = [...l.allowed_domains];
+  renderLinkDomains();
+}
+
+// --- Raid ---
+async function saveRaidSettings() {
+  const status = $("#raid-status");
+  const settings: RaidSettings = {
+    enabled: $<HTMLInputElement>("#raid-enabled").checked,
+    min_viewers: Number($<HTMLInputElement>("#raid-min-viewers").value) || 0,
+    delay_secs: Number($<HTMLInputElement>("#raid-delay").value) || 0,
+  };
+  try {
+    await invoke("bot_raid_set_settings", { settings });
+    status.textContent = "Enregistré";
+  } catch (e) {
+    status.textContent = `Erreur : ${e}`;
+  }
+}
+
+async function testRaid() {
+  const status = $("#raid-status");
+  const button = $<HTMLButtonElement>("#raid-test");
+  button.disabled = true;
+  status.textContent = "Envoi du shoutout de test…";
+  try {
+    status.textContent = await invoke<string>("raid_test", {
+      login: $<HTMLInputElement>("#raid-test-login").value,
+    });
+  } catch (e) {
+    status.textContent = `Erreur : ${e}`;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // --- Dons Throne ---
@@ -1229,7 +1559,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     bets,
     baseDeDonnees,
     evenements,
+    moderation,
   ].join("\n");
+  initCollapsibleCards();
 
   // Boutons des cartes de connexion.
   for (const role of ROLES) {
@@ -1277,6 +1609,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#viewers-sort").addEventListener("change", loadViewers);
   $("#pcmd-add").addEventListener("click", createPaidCommand);
   $("#events-save").addEventListener("click", saveEventSettings);
+  $("#raid-save").addEventListener("click", saveRaidSettings);
+  $("#raid-test").addEventListener("click", testRaid);
+  $("#links-save").addEventListener("click", saveLinkSettings);
+  $("#links-domain-add").addEventListener("click", addLinkDomain);
+  $("#links-domain-new").addEventListener("keydown", (e) => {
+    if ((e as KeyboardEvent).key === "Enter") addLinkDomain();
+  });
   $<HTMLInputElement>("#events-follow-enabled").addEventListener("change", saveEventSettings);
   $("#throne-save").addEventListener("click", saveThroneSettings);
   $<HTMLInputElement>("#throne-enabled").addEventListener("change", saveThroneSettings);
@@ -1284,6 +1623,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#throne-test-msg").addEventListener("click", testThroneMessage);
 
   $("#tab-bets").addEventListener("click", () => switchTab("bets"));
+  $("#tab-moderation").addEventListener("click", () => switchTab("moderation"));
   $("#bet-new-add").addEventListener("click", createBet);
   $("#bet-save").addEventListener("click", () => saveBetSettings("#bet-settings-status"));
   $("#bet-save-messages").addEventListener("click", () => saveBetSettings("#bet-messages-status"));

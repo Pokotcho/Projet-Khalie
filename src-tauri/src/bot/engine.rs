@@ -255,6 +255,11 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
         return;
     }
 
+    // Filtre des liens : un message sanctionné n'est plus traité (ni compté, ni exécuté).
+    if super::links::moderate(&app, &msg).await {
+        return;
+    }
+
     // On compte l'activité du chat (sert aux messages automatiques).
     {
         let state = app.state::<AppState>();
@@ -467,6 +472,10 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
         | Kind::Vote
         | Kind::BetInfo => {
             super::bets::run(&app, &command, &msg, &args);
+            None
+        }
+        Kind::Permit => {
+            super::links::permit(&app, &command, &msg, &args);
             None
         }
     };

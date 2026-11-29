@@ -24,7 +24,8 @@ fn scopes_for(role: Role) -> &'static str {
     match role {
         Role::Streamer => {
             "user:read:chat user:write:chat channel:manage:broadcast clips:edit \
-             moderator:manage:shoutouts moderator:read:followers moderator:read:chatters"
+             moderator:manage:shoutouts moderator:read:followers moderator:read:chatters \
+             moderator:manage:chat_messages moderator:manage:banned_users"
         }
         Role::Bot => "user:read:chat user:write:chat",
     }

@@ -179,6 +179,52 @@ pub async fn shoutout(
     }
 }
 
+// Supprime un message du chat de la chaîne du streamer (le streamer modère sa propre chaîne).
+pub async fn delete_chat_message(
+    client: &reqwest::Client,
+    s: &TwitchSession,
+    message_id: &str,
+) -> Result<(), String> {
+    let url = format!(
+        "{API}/moderation/chat?broadcaster_id={0}&moderator_id={0}&message_id={1}",
+        s.user_id,
+        urlencoding::encode(message_id)
+    );
+    let resp = authed(client.delete(url), s).send().await.map_err(net)?;
+    if resp.status().is_success() {
+        Ok(())
+    } else {
+        Err(describe_error(resp).await)
+    }
+}
+
+// Met un viewer en timeout (durée en secondes) dans le chat de la chaîne du streamer.
+pub async fn timeout_user(
+    client: &reqwest::Client,
+    s: &TwitchSession,
+    user_id: &str,
+    seconds: u32,
+    reason: &str,
+) -> Result<(), String> {
+    let url = format!(
+        "{API}/moderation/bans?broadcaster_id={0}&moderator_id={0}",
+        s.user_id
+    );
+    let body = serde_json::json!({
+        "data": { "user_id": user_id, "duration": seconds, "reason": reason }
+    });
+    let resp = authed(client.post(url), s)
+        .json(&body)
+        .send()
+        .await
+        .map_err(net)?;
+    if resp.status().is_success() {
+        Ok(())
+    } else {
+        Err(describe_error(resp).await)
+    }
+}
+
 // Date (texte RFC 3339) à laquelle un viewer a suivi la chaîne, ou None s'il ne la suit pas.
 pub async fn followed_at(
     client: &reqwest::Client,

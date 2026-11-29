@@ -26,6 +26,8 @@ pub struct ChatMessage {
     pub from_bot: bool,      // message écrit par le compte du bot
     pub from_streamer: bool, // message écrit par le compte du streamer
     pub is_moderator: bool,
+    pub is_vip: bool,
+    pub is_subscriber: bool,
 }
 
 // Démarre (ou redémarre) la lecture du chat avec le compte du streamer.
@@ -143,6 +145,13 @@ async fn run_connection(
                             ::log::warn!("Abonnement aux follows impossible : {e}");
                             crate::bot::log(app, format!("Follows : abonnement impossible ({e})"));
                         }
+                        // Abonnement aux raids reçus (une erreur ici ne coupe pas le chat non plus).
+                        if let Err(e) =
+                            subscribe_raid(client, session, &session_id, &broadcaster_id).await
+                        {
+                            ::log::warn!("Abonnement aux raids impossible : {e}");
+                            crate::bot::log(app, format!("Raids : abonnement impossible ({e})"));
+                        }
                         *connected = true;
                         let _ = app.emit("chat-status", format!("Chat connecté ({target})"));
                     }
@@ -170,6 +179,19 @@ async fn run_connection(
                                 })
                                 .unwrap_or(false);
 
+                            let has_badge = |ids: &[&str]| {
+                                ev["badges"]
+                                    .as_array()
+                                    .map(|badges| {
+                                        badges.iter().any(|b| {
+                                            b["set_id"].as_str().is_some_and(|id| ids.contains(&id))
+                                        })
+                                    })
+                                    .unwrap_or(false)
+                            };
+                            let is_vip = has_badge(&["vip"]);
+                            let is_subscriber = has_badge(&["subscriber", "founder"]);
+
                             let chat = ChatMessage {
                                 message_id: ev["message_id"].as_str().unwrap_or("").into(),
                                 user_id: sender_id.into(),
@@ -182,6 +204,8 @@ async fn run_connection(
                                 from_bot: bot_id.as_deref() == Some(sender_id),
                                 from_streamer: sender_id == session.user_id,
                                 is_moderator,
+                                is_vip,
+                                is_subscriber,
                             };
 
                             let _ = app.emit("chat-message", chat.clone());
@@ -208,6 +232,24 @@ async fn run_connection(
                                     followed_at,
                                 },
                             ));
+                        } else if v["metadata"]["subscription_type"].as_str()
+                            == Some("channel.raid")
+                        {
+                            let ev = &v["payload"]["event"];
+                            let raider_id = ev["from_broadcaster_user_id"].as_str().unwrap_or("");
+                            if !raider_id.is_empty() && raider_id != session.user_id {
+                                tauri::async_runtime::spawn(crate::bot::raid::on_raid(
+                                    app.clone(),
+                                    crate::bot::raid::RaidEvent {
+                                        user_id: raider_id.into(),
+                                        name: ev["from_broadcaster_user_name"]
+                                            .as_str()
+                                            .unwrap_or("")
+                                            .into(),
+                                        viewers: ev["viewers"].as_u64().unwrap_or(0) as u32,
+                                    },
+                                ));
+                            }
                         }
                     }
                     "session_reconnect" => return "Twitch demande une reconnexion".into(),
@@ -342,6 +384,44 @@ async fn subscribe_follow(
         "condition": {
             "broadcaster_user_id": broadcaster_id,
             "moderator_user_id": session.user_id
+        },
+        "transport": {
+            "method": "websocket",
+            "session_id": session_id
+        }
+    });
+
+    let resp = client
+        .post(SUBSCRIBE_URL)
+        .header("Authorization", format!("Bearer {}", session.access_token))
+        .header("Client-Id", CLIENT_ID)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("Twitch injoignable : {e}"))?;
+
+    if resp.status().is_success() {
+        Ok(())
+    } else {
+        let status = resp.status();
+        let detail = resp.text().await.unwrap_or_default();
+        Err(format!("code {status} : {detail}"))
+    }
+}
+
+// Demande à Twitch de nous prévenir quand une autre chaîne raide celle du streamer.
+// (Aucune permission supplémentaire n'est nécessaire.)
+async fn subscribe_raid(
+    client: &reqwest::Client,
+    session: &TwitchSession,
+    session_id: &str,
+    broadcaster_id: &str,
+) -> Result<(), String> {
+    let body = serde_json::json!({
+        "type": "channel.raid",
+        "version": "1",
+        "condition": {
+            "to_broadcaster_user_id": broadcaster_id
         },
         "transport": {
             "method": "websocket",

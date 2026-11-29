@@ -5,6 +5,8 @@ pub mod events;
 pub mod followers;
 pub mod throne;
 pub mod bets;
+pub mod raid;
+pub mod links;
 
 use std::collections::HashMap;
 use std::fs;
@@ -56,12 +58,13 @@ pub enum Kind {
     BetCancel,    // !betannuler : annule et rembourse
     Vote,         // !vote A 100 : mise sur une réponse
     BetInfo,      // !mise : état du bet et mise du viewer
+    Permit,       // !permit @pseudo : autorise un viewer à poster des liens (modérateurs)
 }
 
 // Certaines commandes ne peuvent pas être ouvertes à tout le monde.
 fn level_allowed(kind: Kind, level: Level) -> bool {
     match kind {
-        Kind::CounterReset | Kind::Title | Kind::Category | Kind::Shoutout | Kind::Give | Kind::Take | Kind::Bet | Kind::BetEnd | Kind::BetWin | Kind::BetCancel => {
+        Kind::CounterReset | Kind::Title | Kind::Category | Kind::Shoutout | Kind::Give | Kind::Take | Kind::Bet | Kind::BetEnd | Kind::BetWin | Kind::BetCancel | Kind::Permit => {
             level != Level::Everyone
         }
         _ => true,
@@ -81,6 +84,7 @@ fn needs_response(kind: Kind) -> bool {
             | Kind::BetCancel
             | Kind::Vote
             | Kind::BetInfo
+            | Kind::Permit
     )
 }
 
@@ -122,6 +126,10 @@ pub struct BotConfig {
     pub throne: ThroneSettings, // dons Throne
     #[serde(default)]
     pub bets: BetSettings, // paris
+    #[serde(default)]
+    pub raid: RaidSettings, // shoutout automatique des raids
+    #[serde(default)]
+    pub links: LinkSettings, // filtre des liens
 }
 
 // Réglages communs à tous les messages automatiques.
@@ -214,6 +222,58 @@ impl Default for EventSettings {
     }
 }
 
+// Réglages du filtre des liens.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LinkSettings {
+    pub enabled: bool,             // filtre actif
+    pub timeout_secs: u32,         // durée du timeout
+    pub permit_secs: u32,          // durée d'une autorisation donnée par !permit
+    pub exempt_moderators: bool,   // les modérateurs peuvent poster des liens
+    pub exempt_vips: bool,         // les VIP peuvent poster des liens
+    pub warn_enabled: bool,        // message d'avertissement dans le chat (le timeout reste appliqué sans lui)
+    pub warn_message: String,      // [@pseudo] et [pseudo] = l'auteur du lien
+    pub warn_reply_as: Role,
+    pub allowed_domains: Vec<String>, // liste blanche (sous-domaines compris)
+}
+
+impl Default for LinkSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            timeout_secs: 30,
+            permit_secs: 60,
+            exempt_moderators: true,
+            exempt_vips: true,
+            warn_enabled: true,
+            warn_message:
+                "[@pseudo] les liens ne sont pas autorisés ici, demande à un modérateur si besoin."
+                    .into(),
+            warn_reply_as: Role::Bot,
+            allowed_domains: vec!["twitch.tv".into(), "youtube.com".into(), "youtu.be".into()],
+        }
+    }
+}
+
+// Réglages du shoutout automatique quand une autre chaîne raide la nôtre.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RaidSettings {
+    pub enabled: bool,    // shoutout officiel automatique
+    pub min_viewers: u32, // taille minimale du raid (0 = tous les raids)
+    pub delay_secs: u32,  // attente avant le shoutout
+}
+
+impl Default for RaidSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            min_viewers: 1,
+            delay_secs: 5,
+        }
+    }
+}
+
 // Réglages des remerciements pour les dons Throne.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -302,8 +362,7 @@ fn is_points_command(c: &Command) -> bool {
     c.cost > 0
         || matches!(
             c.kind,
-            Kind::Follow
-                | Kind::Give
+            Kind::Give
                 | Kind::Take
                 | Kind::Streak
                 | Kind::BestStreak
@@ -500,6 +559,7 @@ impl BotConfig {
             builtin("betfin", Kind::BetEnd, Level::Moderator, "", 0, 0),
             builtin("betgagnant", Kind::BetWin, Level::Moderator, "", 0, 0),
             builtin("betannuler", Kind::BetCancel, Level::Moderator, "", 0, 0),
+            builtin("permit", Kind::Permit, Level::Moderator, "", 0, 0),
             builtin("vote", Kind::Vote, Level::Everyone, "", 0, 2),
             builtin("mise", Kind::BetInfo, Level::Everyone, "", 2, 10),
         ]
@@ -517,7 +577,9 @@ impl Default for BotConfig {
             points: PointsSettings::default(),   
             events: EventSettings::default(),  
             throne: ThroneSettings::default(),  
-            bets: BetSettings::default(),     
+            bets: BetSettings::default(),
+            raid: RaidSettings::default(),
+            links: LinkSettings::default(),     
         }
     }
 }
@@ -1159,6 +1221,62 @@ pub fn bot_events_set_settings(app: AppHandle, settings: EventSettings) -> Resul
             follow_message: text,
             reply_as: settings.reply_as,
         };
+    }
+    persist(&app)
+}
+
+#[tauri::command]
+pub fn bot_links_set_settings(app: AppHandle, settings: LinkSettings) -> Result<(), String> {
+    if settings.timeout_secs < 1 || settings.timeout_secs > 1_209_600 {
+        return Err("Le timeout doit durer entre 1 seconde et 14 jours (1 209 600 secondes).".into());
+    }
+    if settings.permit_secs < 1 || settings.permit_secs > 3600 {
+        return Err("L'autorisation !permit doit durer entre 1 et 3 600 secondes.".into());
+    }
+
+    let warn_message = settings.warn_message.trim().to_string();
+    if warn_message.is_empty() || warn_message.chars().count() > 500 {
+        return Err("Le message d'avertissement doit faire entre 1 et 500 caractères.".into());
+    }
+    // Twitch exécute un message qui commence par « / » ou « . » comme une commande.
+    if warn_message.starts_with('/') || warn_message.starts_with('.') {
+        return Err("Le message d'avertissement ne peut pas commencer par « / » ni par « . ».".into());
+    }
+
+    // Liste blanche : chaque site est remis en forme, les doublons disparaissent.
+    if settings.allowed_domains.len() > 200 {
+        return Err("La liste blanche est limitée à 200 sites.".into());
+    }
+    let mut domains: Vec<String> = Vec::new();
+    for raw in &settings.allowed_domains {
+        let d = links::normalize_domain(raw)?;
+        if !domains.contains(&d) {
+            domains.push(d);
+        }
+    }
+
+    {
+        let state = app.state::<AppState>();
+        state.bot.config.write().unwrap().links = LinkSettings {
+            warn_message,
+            allowed_domains: domains,
+            ..settings
+        };
+    }
+    persist(&app)
+}
+
+#[tauri::command]
+pub fn bot_raid_set_settings(app: AppHandle, settings: RaidSettings) -> Result<(), String> {
+    if settings.min_viewers > 100_000 {
+        return Err("La taille minimale du raid doit être comprise entre 0 et 100 000.".into());
+    }
+    if settings.delay_secs > 60 {
+        return Err("Le délai doit être compris entre 0 et 60 secondes.".into());
+    }
+    {
+        let state = app.state::<AppState>();
+        state.bot.config.write().unwrap().raid = settings;
     }
     persist(&app)
 }

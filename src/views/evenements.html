@@ -34,6 +34,42 @@
   </div>
 
   <div class="card">
+    <h2>Raid</h2>
+    <label class="switch-row">
+      <input type="checkbox" id="raid-enabled" />
+      <strong>Shoutout automatique quand la chaîne reçoit un raid</strong>
+    </label>
+    <div class="field-row">
+      <label class="field">
+        Taille minimale du raid (viewers) :
+        <input type="number" id="raid-min-viewers" min="0" max="100000" />
+      </label>
+      <label class="field">
+        Attendre avant le shoutout (secondes) :
+        <input type="number" id="raid-delay" min="0" max="60" />
+      </label>
+    </div>
+    <p class="hint">
+      Shoutout officiel de Twitch (la carte de la chaîne s'affiche sur le stream), envoyé avec
+      le compte du streamer, sans message dans le chat. 0 viewer minimum = tous les raids.
+      Twitch impose que la chaîne soit en direct, un shoutout toutes les 2 minutes au plus, et
+      un seul par chaîne et par heure.
+    </p>
+    <button id="raid-save">Enregistrer</button>
+    <p id="raid-status" class="hint"></p>
+    <div class="field-row">
+      <label class="field">
+        Tester avec la chaîne :
+        <input id="raid-test-login" placeholder="pseudo" maxlength="25" />
+      </label>
+      <button id="raid-test" class="btn-small">Envoyer un shoutout de test</button>
+    </div>
+    <p class="hint">
+      Le test envoie un vrai shoutout : la chaîne indiquée doit être en direct, comme la tienne.
+    </p>
+  </div>
+
+  <div class="card">
     <h2>Dons Throne</h2>
     <label class="switch-row">
       <input type="checkbox" id="throne-enabled" />
