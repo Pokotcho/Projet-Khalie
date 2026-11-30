@@ -98,6 +98,7 @@ pub async fn scheduler(app: AppHandle) {
             role: message.reply_as,
             text,
             queued_at: Instant::now(),
+            urgent: false,
         };
         let queued = {
             let state = app.state::<AppState>();

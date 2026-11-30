@@ -367,6 +367,7 @@ pub fn send_chat_message(app: AppHandle, text: String, role: Role) -> Result<(),
             role,
             text,
             queued_at: Instant::now(),
+            urgent: false,
         })
         .map_err(|_| "File d'envoi pleine, réessaie dans un instant.".to_string())
 }

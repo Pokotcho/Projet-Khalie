@@ -350,6 +350,7 @@ pub async fn moderate(app: &AppHandle, msg: &ChatMessage) -> bool {
                     role: settings.warn_reply_as,
                     text,
                     queued_at: Instant::now(),
+                    urgent: false,
                 });
                 r
             };

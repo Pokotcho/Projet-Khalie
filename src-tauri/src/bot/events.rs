@@ -109,6 +109,7 @@ pub async fn on_follow(app: AppHandle, ev: FollowEvent) {
             role: settings.reply_as,
             text,
             queued_at: Instant::now(),
+            urgent: false,
         });
         r
     };

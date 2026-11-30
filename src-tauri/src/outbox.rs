@@ -8,17 +8,15 @@ use crate::bot::log;
 use crate::twitch::{chat, Role};
 use crate::AppState;
 
-// Limites volontairement prudentes.
+// Fenêtre de comptage de la limite de Twitch (nombre de messages par 30 secondes).
 const WINDOW: Duration = Duration::from_secs(30);
-const MAX_PER_WINDOW: usize = 18;
-const MIN_GAP: Duration = Duration::from_millis(1100);
-const MAX_AGE: Duration = Duration::from_secs(60);
 
 // Un message en attente d'envoi.
 pub struct Outgoing {
     pub role: Role, // compte qui écrit
     pub text: String,
     pub queued_at: Instant,
+    pub urgent: bool, // true : ignore le délai minimum entre deux messages (ex. : les bets)
 }
 
 // Un message qui commence par « / » ou « . » pourrait être pris pour une commande de chat
@@ -28,16 +26,49 @@ fn looks_like_chat_command(text: &str) -> bool {
     text.trim_start().starts_with(['/', '.'])
 }
 
+// Temps qu'il reste à attendre avant d'envoyer un message normal.
+fn gap_wait(since_last: Option<Duration>, gap: Duration) -> Duration {
+    match since_last {
+        Some(elapsed) => gap.saturating_sub(elapsed),
+        None => Duration::ZERO,
+    }
+}
+
 // Tâche de fond : envoie les messages un par un en respectant les limites.
 pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
     let client = reqwest::Client::new();
     // Heures d'envoi récentes, par compte.
     let mut windows: HashMap<&'static str, VecDeque<Instant>> = HashMap::new();
+    // Heure du dernier envoi, tous comptes confondus.
+    let mut last_sent: Option<Instant> = None;
 
     while let Some(msg) = rx.recv().await {
+        // Garde de sécurité : on n'envoie jamais un message qui ressemble à une commande.
+        if looks_like_chat_command(&msg.text) {
+            let apercu: String = msg.text.chars().take(40).collect();
+            log(
+                &app,
+                format!("Message bloqué (commence par / ou .) : {apercu}"),
+            );
+            continue;
+        }
+
+        // Réglages relus à chaque message : un changement dans Paramètres s'applique tout de suite.
+        let (gap, max_per_window, max_age) = {
+            let state = app.state::<AppState>();
+            let config = state.bot.config.read().unwrap();
+            (
+                Duration::try_from_secs_f64(config.send_limits.gap_secs)
+                    .unwrap_or(Duration::from_millis(1100)),
+                (config.send_limits.max_per_window as usize).max(1),
+                Duration::from_secs(u64::from(config.send_limits.max_wait_secs)),
+            )
+        };
+
         let window = windows.entry(msg.role.key()).or_default();
 
-        // On attend qu'il y ait de la place dans la fenêtre glissante.
+        // On attend qu'il y ait de la place dans la fenêtre glissante (limite de Twitch :
+        // elle s'applique à tous les messages, urgents ou non).
         loop {
             let now = Instant::now();
             while window
@@ -46,7 +77,7 @@ pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
             {
                 window.pop_front();
             }
-            if window.len() < MAX_PER_WINDOW {
+            if window.len() < max_per_window {
                 break;
             }
             let Some(&oldest) = window.front() else {
@@ -56,18 +87,22 @@ pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
             tokio::time::sleep(wait).await;
         }
 
-        // Un message devenu trop vieux n'a plus d'intérêt.
-        if msg.queued_at.elapsed() > MAX_AGE {
-            log(&app, "Message abandonné : trop longtemps en attente");
-            continue;
+        // Délai minimum entre deux messages (anti-spam). Un message urgent passe sans attendre.
+        if !msg.urgent {
+            let wait = gap_wait(last_sent.map(|t| t.elapsed()), gap);
+            if !wait.is_zero() {
+                tokio::time::sleep(wait).await;
+            }
         }
-        
-        // Garde de sécurité : on n'envoie jamais un message qui ressemble à une commande.
-        if looks_like_chat_command(&msg.text) {
-            let apercu: String = msg.text.chars().take(40).collect();
+
+        // Un message resté trop longtemps en attente est effacé (0 = jamais).
+        if !max_age.is_zero() && msg.queued_at.elapsed() > max_age {
             log(
                 &app,
-                format!("Message bloqué (commence par / ou .) : {apercu}"),
+                format!(
+                    "Message abandonné : plus de {} s en attente",
+                    max_age.as_secs()
+                ),
             );
             continue;
         }
@@ -91,7 +126,6 @@ pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
         if let Err(e) = chat::send_message(&client, &sender, &streamer.user_id, &msg.text).await {
             log(&app, format!("Envoi impossible : {e}"));
         }
-
-        tokio::time::sleep(MIN_GAP).await;
+        last_sent = Some(Instant::now());
     }
 }

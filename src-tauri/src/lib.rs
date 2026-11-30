@@ -157,6 +157,7 @@ pub fn run() {
             bot::bot_points_set_settings,
             bot::bot_events_set_settings,
             bot::bot_raid_set_settings,
+            bot::bot_send_limits_set,
             bot::bot_links_set_settings,
             bot::links::links_normalize_domain,
             bot::raid::raid_test,

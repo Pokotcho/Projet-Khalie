@@ -17,6 +17,30 @@
   </div>
 
   <div class="card">
+    <h2>Limites d'envoi du bot</h2>
+    <p class="hint">
+      Pour éviter que le bot ne spamme le chat. Les messages des bets ignorent le délai
+      minimum pour pouvoir partir à la suite.
+    </p>
+    <div class="field-row">
+      <label class="field">
+        Délai minimum entre deux messages (secondes) :
+        <input type="number" id="send-gap" min="0" max="60" step="0.1" />
+      </label>
+      <label class="field">
+        Messages maximum par 30 secondes :
+        <input type="number" id="send-max" min="1" max="20" />
+      </label>
+      <label class="field">
+        Un message en attente plus de (secondes) est effacé, 0 = jamais :
+        <input type="number" id="send-max-wait" min="0" max="300" />
+      </label>
+    </div>
+    <button id="send-save">Enregistrer</button>
+    <p id="send-status" class="hint"></p>
+  </div>
+
+  <div class="card">
     <h2>Points de chaîne</h2>
     <label class="switch-row">
       <input type="checkbox" id="points-enabled" />

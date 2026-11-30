@@ -113,6 +113,7 @@ fn queue(app: &AppHandle, role: Role, text: String) -> Result<(), ()> {
             role,
             text,
             queued_at: Instant::now(),
+            urgent: false,
         })
         .map_err(|_| ())
 }

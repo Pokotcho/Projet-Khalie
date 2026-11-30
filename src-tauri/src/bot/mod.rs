@@ -130,7 +130,10 @@ pub struct BotConfig {
     pub raid: RaidSettings, // shoutout automatique des raids
     #[serde(default)]
     pub links: LinkSettings, // filtre des liens
+    #[serde(default)]
+    pub send_limits: SendLimits, // limites d'envoi du bot
 }
+
 
 // Réglages communs à tous les messages automatiques.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -270,6 +273,25 @@ impl Default for RaidSettings {
             enabled: true,
             min_viewers: 1,
             delay_secs: 5,
+        }
+    }
+}
+
+// Limites d'envoi des messages du bot (anti-spam).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SendLimits {
+    pub gap_secs: f64,       // délai minimum entre deux messages du bot
+    pub max_per_window: u32, // nombre maximal de messages par fenêtre de 30 secondes
+    pub max_wait_secs: u32,  // un message resté plus longtemps en file est effacé (0 = jamais)
+}
+
+impl Default for SendLimits {
+    fn default() -> Self {
+        Self {
+            gap_secs: 1.1,
+            max_per_window: 18,
+            max_wait_secs: 5,
         }
     }
 }
@@ -579,7 +601,8 @@ impl Default for BotConfig {
             throne: ThroneSettings::default(),  
             bets: BetSettings::default(),
             raid: RaidSettings::default(),
-            links: LinkSettings::default(),     
+            links: LinkSettings::default(),    
+            send_limits: SendLimits::default(), 
         }
     }
 }
@@ -1277,6 +1300,24 @@ pub fn bot_raid_set_settings(app: AppHandle, settings: RaidSettings) -> Result<(
     {
         let state = app.state::<AppState>();
         state.bot.config.write().unwrap().raid = settings;
+    }
+    persist(&app)
+}
+
+#[tauri::command]
+pub fn bot_send_limits_set(app: AppHandle, settings: SendLimits) -> Result<(), String> {
+    if !(0.0..=60.0).contains(&settings.gap_secs) {
+        return Err("Le délai doit être compris entre 0 et 60 secondes.".into());
+    }
+    if !(1..=20).contains(&settings.max_per_window) {
+        return Err("Le nombre de messages par 30 secondes doit être compris entre 1 et 20.".into());
+    }
+    if settings.max_wait_secs > 300 {
+        return Err("L'attente maximale doit être comprise entre 0 et 300 secondes.".into());
+    }
+    {
+        let state = app.state::<AppState>();
+        state.bot.config.write().unwrap().send_limits = settings;
     }
     persist(&app)
 }

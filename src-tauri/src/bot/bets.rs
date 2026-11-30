@@ -65,6 +65,7 @@ fn say(app: &AppHandle, role: Role, text: String) {
             role,
             text,
             queued_at: Instant::now(),
+            urgent: true,
         })
         .is_err()
     {

@@ -114,6 +114,7 @@ interface BotConfig {
   bets: BetSettings;
   raid: RaidSettings;
   links: LinkSettings;
+  send_limits: SendLimits;
 }
 
 interface LinkSettings {
@@ -132,6 +133,12 @@ interface RaidSettings {
   enabled: boolean;
   min_viewers: number;
   delay_secs: number;
+}
+
+interface SendLimits {
+  gap_secs: number;
+  max_per_window: number;
+  max_wait_secs: number;
 }
 
 interface EventSettings {
@@ -1281,6 +1288,21 @@ async function saveRaidSettings() {
   }
 }
 
+async function saveSendLimits() {
+  const status = $("#send-status");
+  const settings: SendLimits = {
+    gap_secs: Number($<HTMLInputElement>("#send-gap").value),
+    max_per_window: Number($<HTMLInputElement>("#send-max").value) || 0,
+    max_wait_secs: Number($<HTMLInputElement>("#send-max-wait").value) || 0,
+  };
+  try {
+    await invoke("bot_send_limits_set", { settings });
+    status.textContent = "Enregistré";
+  } catch (e) {
+    status.textContent = `Erreur : ${e}`;
+  }
+}
+
 async function testRaid() {
   const status = $("#raid-status");
   const button = $<HTMLButtonElement>("#raid-test");
@@ -1362,6 +1384,9 @@ async function testThroneMessage() {
 async function loadSettings() {
   const config = await invoke<BotConfig>("bot_get_state");
   $<HTMLInputElement>("#bot-enabled").checked = config.enabled;
+  $<HTMLInputElement>("#send-gap").value = String(config.send_limits.gap_secs);
+  $<HTMLInputElement>("#send-max").value = String(config.send_limits.max_per_window);
+  $<HTMLInputElement>("#send-max-wait").value = String(config.send_limits.max_wait_secs);
   await loadPoints(); // remplit aussi l'interrupteur « Points de présence actifs »
   await loadLinks();
   await loadThrone();
@@ -1625,6 +1650,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#pcmd-add").addEventListener("click", createPaidCommand);
   $("#events-save").addEventListener("click", saveEventSettings);
   $("#raid-save").addEventListener("click", saveRaidSettings);
+  $("#send-save").addEventListener("click", saveSendLimits);
   $("#raid-test").addEventListener("click", testRaid);
   $("#links-save").addEventListener("click", saveLinkSettings);
   $("#links-domain-add").addEventListener("click", addLinkDomain);

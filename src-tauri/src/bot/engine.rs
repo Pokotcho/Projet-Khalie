@@ -496,6 +496,7 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
         role: command.reply_as,
         text: reply,
         queued_at: Instant::now(),
+        urgent: false,
     };
     let queued = {
         let state = app.state::<AppState>();
@@ -551,6 +552,7 @@ fn not_enough(
         role: command.reply_as,
         text,
         queued_at: Instant::now(),
+        urgent: false,
     });
 }
 
