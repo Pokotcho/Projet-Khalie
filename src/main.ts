@@ -12,10 +12,12 @@ import baseDeDonnees from "./views/base-de-donnees.html?raw";
 import evenements from "./views/evenements.html?raw";
 import bets from "./views/bets.html?raw";
 import moderation from "./views/moderation.html?raw";
+import settings from "./views/parametres.html?raw";
 
 type Role = "streamer" | "bot";
 type Level = "everyone" | "moderator" | "streamer";
-type Tab = "chat" | "commands" | "auto" | "moderation" | "points" | "bets" | "database" | "events";
+type Tab =
+  | "chat" | "commands" | "auto" | "moderation" | "points" | "bets" | "database" | "events" | "settings";
 
 const ROLES: Role[] = ["streamer", "bot"];
 const ROLE_LABEL: Record<Role, string> = { streamer: "STREAMER", bot: "BOT" };
@@ -306,31 +308,33 @@ function render() {
     err.hidden = !errors[role];
   }
 
-  // Résumé des comptes connectés, avec leur rôle.
-  const list = $("#summary-list");
-  list.replaceChildren();
-  for (const role of ROLES) {
-    const acc = accounts[role];
-    if (!acc) continue;
+  // Comptes connectés, avec leur rôle : en haut de la page tant qu'il en manque un,
+  // puis dans l'onglet Paramètres.
+  for (const list of [$("#summary-list"), $("#settings-accounts-list")]) {
+    list.replaceChildren();
+    for (const role of ROLES) {
+      const acc = accounts[role];
+      if (!acc) continue;
 
-    const li = document.createElement("li");
+      const li = document.createElement("li");
 
-    const badge = document.createElement("span");
-    badge.className = `badge badge-${role}`;
-    badge.textContent = ROLE_LABEL[role];
+      const badge = document.createElement("span");
+      badge.className = `badge badge-${role}`;
+      badge.textContent = ROLE_LABEL[role];
 
-    const name = document.createElement("strong");
-    name.textContent = acc.login;
+      const name = document.createElement("strong");
+      name.textContent = acc.login;
 
-    const btn = document.createElement("button");
-    btn.className = "btn-small";
-    btn.textContent = "Déconnecter";
-    btn.addEventListener("click", () => disconnect(role));
+      const btn = document.createElement("button");
+      btn.className = "btn-small";
+      btn.textContent = "Déconnecter";
+      btn.addEventListener("click", () => disconnect(role));
 
-    li.append(badge, " ", name, " ", btn);
-    list.appendChild(li);
+      li.append(badge, " ", name, " ", btn);
+      list.appendChild(li);
+    }
   }
-  $("#summary").hidden = !hasStreamer && !hasBot;
+  $("#summary").hidden = both || (!hasStreamer && !hasBot);
 
   // Onglets : seulement quand les deux comptes sont connectés.
   $("#tabs").hidden = !both;
@@ -350,16 +354,16 @@ function render() {
   $("#tab-bets").classList.toggle("active", currentTab === "bets");
   $("#moderation-section").hidden = !(both && currentTab === "moderation");
   $("#tab-moderation").classList.toggle("active", currentTab === "moderation");
+  $("#settings-section").hidden = !(both && currentTab === "settings");
+  $("#tab-settings").classList.toggle("active", currentTab === "settings");
 }
 
 function switchTab(tab: Tab) {
   currentTab = tab;
   render();
   if (tab === "commands") loadCommands();
-  if (tab === "moderation") {
-    loadModerationCommands();
-    loadLinks();
-  }
+  if (tab === "moderation") loadModerationCommands();
+  if (tab === "settings") loadSettings();
   if (tab === "auto") loadAuto();
   if (tab === "points") loadPoints();
   if (tab === "bets") loadBets();
@@ -512,6 +516,7 @@ const COLLAPSIBLE_CARDS: [selector: string, open: boolean][] = [
   ["#raid-save", false], // Raid
   ["#links-save", true], // Liens
   ["#throne-save", false], // Dons Throne
+  ["#throne-relay-save", false], // Relais Throne
   ["#bet-new-add", true], // Nouveau bet
   ["#bet-save", false], // Réglages des bets
   ["#bet-save-messages", false], // Messages du bet
@@ -1311,8 +1316,8 @@ async function refreshThroneToken() {
 }
 
 // Enregistre les réglages, et le token s'il vient d'être saisi. Renvoie false en cas d'erreur.
-async function saveThroneSettings(): Promise<boolean> {
-  const status = $("#throne-status");
+async function saveThroneSettings(statusSelector = "#throne-status"): Promise<boolean> {
+  const status = $(statusSelector);
   try {
     await invoke("bot_throne_set_settings", { settings: collectThroneSettings() });
     const tokenInput = $<HTMLInputElement>("#throne-token");
@@ -1331,8 +1336,8 @@ async function saveThroneSettings(): Promise<boolean> {
 }
 
 async function testThroneConnection() {
-  if (!(await saveThroneSettings())) return;
-  const status = $("#throne-status");
+  if (!(await saveThroneSettings("#throne-relay-status"))) return;
+  const status = $("#throne-relay-status");
   status.textContent = "Test en cours…";
   try {
     status.textContent = await invoke<string>("throne_test_connection");
@@ -1351,6 +1356,15 @@ async function testThroneMessage() {
   } catch (e) {
     status.textContent = `Erreur : ${e}`;
   }
+}
+
+// Onglet Paramètres : interrupteur du bot et connexion au relais Throne.
+async function loadSettings() {
+  const config = await invoke<BotConfig>("bot_get_state");
+  $<HTMLInputElement>("#bot-enabled").checked = config.enabled;
+  await loadPoints(); // remplit aussi l'interrupteur « Points de présence actifs »
+  await loadLinks();
+  await loadThrone();
 }
 
 async function loadThrone() {
@@ -1560,6 +1574,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     baseDeDonnees,
     evenements,
     moderation,
+    settings,
   ].join("\n");
   initCollapsibleCards();
 
@@ -1617,13 +1632,15 @@ window.addEventListener("DOMContentLoaded", async () => {
     if ((e as KeyboardEvent).key === "Enter") addLinkDomain();
   });
   $<HTMLInputElement>("#events-follow-enabled").addEventListener("change", saveEventSettings);
-  $("#throne-save").addEventListener("click", saveThroneSettings);
-  $<HTMLInputElement>("#throne-enabled").addEventListener("change", saveThroneSettings);
+  $("#throne-save").addEventListener("click", () => saveThroneSettings());
+  $("#throne-relay-save").addEventListener("click", () => saveThroneSettings("#throne-relay-status"));
+  $<HTMLInputElement>("#throne-enabled").addEventListener("change", () => saveThroneSettings());
   $("#throne-test-conn").addEventListener("click", testThroneConnection);
   $("#throne-test-msg").addEventListener("click", testThroneMessage);
 
   $("#tab-bets").addEventListener("click", () => switchTab("bets"));
   $("#tab-moderation").addEventListener("click", () => switchTab("moderation"));
+  $("#tab-settings").addEventListener("click", () => switchTab("settings"));
   $("#bet-new-add").addEventListener("click", createBet);
   $("#bet-save").addEventListener("click", () => saveBetSettings("#bet-settings-status"));
   $("#bet-save-messages").addEventListener("click", () => saveBetSettings("#bet-messages-status"));

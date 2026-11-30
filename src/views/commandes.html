@@ -1,10 +1,6 @@
 <section id="commands-section" hidden>
   <div class="card">
     <h2>Commandes du bot</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="bot-enabled" />
-      <strong>Bot actif</strong> (décoché : le bot ne répond plus à aucune commande)
-    </label>
     <p class="hint">
       Champs utilisables dans les réponses : <code>[@pseudo]</code> mentionne le viewer qui
       a tapé la commande, <code>[pseudo]</code> écrit son nom sans @,
@@ -47,13 +43,5 @@
       placeholder="Réponse du bot, par exemple : [@pseudo] voici la réponse !"
     ></textarea>
     <button id="new-add">Ajouter la commande</button>
-  </div>
-
-  <div class="card">
-    <h2>Journal du bot</h2>
-    <div id="bot-log" class="chat-log small"></div>
-    <p>
-      <button id="open-logs" class="btn-small">Ouvrir le dossier des journaux</button>
-    </p>
   </div>
 </section>

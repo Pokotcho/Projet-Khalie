@@ -1,0 +1,135 @@
+<section id="settings-section" hidden>
+  <div class="card">
+    <h2>Comptes Twitch</h2>
+    <ul id="settings-accounts-list" class="accounts"></ul>
+    <p class="hint">
+      Pour changer de compte, déconnecte-le puis reconnecte-toi avec l'autre : l'application
+      te demandera de le connecter à nouveau.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Bot</h2>
+    <label class="switch-row">
+      <input type="checkbox" id="bot-enabled" />
+      <strong>Bot actif</strong> (décoché : le bot ne répond plus à aucune commande)
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>Points de chaîne</h2>
+    <label class="switch-row">
+      <input type="checkbox" id="points-enabled" />
+      <strong>Points de présence actifs</strong> (distribués seulement pendant le direct)
+    </label>
+    <p class="hint">
+      Le nom des points, le rythme de distribution et les bonus se règlent dans l'onglet Points.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Liens</h2>
+    <label class="switch-row">
+      <input type="checkbox" id="links-enabled" />
+      <strong>Filtre des liens actif</strong>
+    </label>
+    <p class="hint">
+      Un message qui contient un lien vers un site absent de la liste blanche est supprimé et
+      son auteur reçoit un timeout. Le streamer et le bot sont toujours exemptés. Les abonnés
+      ne sont pas exemptés.
+    </p>
+
+    <div class="field-row">
+      <label class="field">
+        Durée du timeout (secondes) :
+        <input type="number" id="links-timeout" min="1" max="1209600" />
+      </label>
+      <label class="field">
+        Durée d'une autorisation !permit (secondes) :
+        <input type="number" id="links-permit" min="1" max="3600" />
+      </label>
+    </div>
+    <div class="field-row">
+      <label class="field">
+        <input type="checkbox" id="links-exempt-mods" />
+        Les modérateurs peuvent poster des liens
+      </label>
+      <label class="field">
+        <input type="checkbox" id="links-exempt-vips" />
+        Les VIP peuvent poster des liens
+      </label>
+    </div>
+
+    <h3 class="sub-title">Message d'avertissement</h3>
+    <label class="switch-row">
+      <input type="checkbox" id="links-warn-enabled" />
+      <strong>Avertir dans le chat</strong> (décoché : le timeout reste appliqué, sans message)
+    </label>
+    <div class="field-row">
+      <label class="field">
+        Compte qui écrit :
+        <select id="links-warn-reply-as">
+          <option value="bot">Bot</option>
+          <option value="streamer">Streamer</option>
+        </select>
+      </label>
+    </div>
+    <textarea id="links-warn-message" rows="2" maxlength="500" class="auto-textarea"></textarea>
+    <p class="hint">
+      Champs : <code>[@pseudo]</code> (mentionne l'auteur) et <code>[pseudo]</code> (son nom sans
+      @). Un seul avertissement par viewer et par minute. Le message ne peut pas commencer par
+      « / » ni par « . ».
+    </p>
+
+    <h3 class="sub-title">Sites autorisés (liste blanche)</h3>
+    <p class="hint">
+      Un site autorisé couvre ses sous-domaines : <code>youtube.com</code> autorise aussi
+      <code>www.youtube.com</code>.
+    </p>
+    <ul id="links-domains" class="domain-list"></ul>
+    <div class="field-row">
+      <label class="field">
+        Ajouter un site :
+        <input id="links-domain-new" placeholder="exemple.com" maxlength="100" />
+      </label>
+      <button id="links-domain-add" class="btn-small">Ajouter</button>
+    </div>
+
+    <button id="links-save">Enregistrer</button>
+    <p id="links-status" class="hint"></p>
+  </div>
+
+  <div class="card">
+    <h2>Relais Throne</h2>
+    <p class="hint">
+      Connexion au relais Cloudflare qui reçoit les dons Throne. Les messages de remerciement
+      se règlent dans l'onglet Événements.
+    </p>
+    <div class="field-row">
+      <label class="field">
+        Adresse du relais :
+        <input id="throne-url" placeholder="https://khalie-relay.xxx.workers.dev" size="42" maxlength="200" />
+      </label>
+    </div>
+    <div class="field-row">
+      <label class="field">
+        Token du relais :
+        <input type="password" id="throne-token" placeholder="coller le token ici" size="30" maxlength="200" autocomplete="off" />
+      </label>
+      <span id="throne-token-state" class="hint"></span>
+    </div>
+    <div class="field-row">
+      <button id="throne-relay-save">Enregistrer</button>
+      <button id="throne-test-conn" class="btn-small">Tester la connexion au relais</button>
+    </div>
+    <p id="throne-relay-status" class="hint"></p>
+  </div>
+
+  <div class="card">
+    <h2>Journal du bot</h2>
+    <div id="bot-log" class="chat-log small"></div>
+    <p>
+      <button id="open-logs" class="btn-small">Ouvrir le dossier des journaux</button>
+    </p>
+  </div>
+</section>

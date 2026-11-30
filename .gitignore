@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cloudflare (relais Throne)
+.wrangler
+.dev.vars
+.env
