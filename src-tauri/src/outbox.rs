@@ -21,6 +21,13 @@ pub struct Outgoing {
     pub queued_at: Instant,
 }
 
+// Un message qui commence par « / » ou « . » pourrait être pris pour une commande de chat
+// (/ban, .timeout...). Le bot ne doit jamais en envoyer, même si le texte vient d'un champ
+// rempli par quelqu'un d'autre (nom d'un donateur, par exemple).
+fn looks_like_chat_command(text: &str) -> bool {
+    text.trim_start().starts_with(['/', '.'])
+}
+
 // Tâche de fond : envoie les messages un par un en respectant les limites.
 pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
     let client = reqwest::Client::new();
@@ -52,6 +59,16 @@ pub async fn worker(app: AppHandle, mut rx: mpsc::Receiver<Outgoing>) {
         // Un message devenu trop vieux n'a plus d'intérêt.
         if msg.queued_at.elapsed() > MAX_AGE {
             log(&app, "Message abandonné : trop longtemps en attente");
+            continue;
+        }
+        
+        // Garde de sécurité : on n'envoie jamais un message qui ressemble à une commande.
+        if looks_like_chat_command(&msg.text) {
+            let apercu: String = msg.text.chars().take(40).collect();
+            log(
+                &app,
+                format!("Message bloqué (commence par / ou .) : {apercu}"),
+            );
             continue;
         }
 
