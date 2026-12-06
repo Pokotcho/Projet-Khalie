@@ -434,6 +434,25 @@ fn open_checked(path: &Path) -> Result<Connection, String> {
     Ok(conn)
 }
 
+// Version de la structure de la base que cette application sait gérer.
+// À augmenter à chaque nouvelle étape ajoutée dans `migrate` (le dernier "PRAGMA user_version = N").
+const SCHEMA_VERSION: i64 = 5;
+
+// Une base créée par une version plus récente de l'application ne doit pas être ouverte
+// par celle-ci : elle ne connaît pas toutes ses colonnes et risquerait de l'abîmer.
+fn check_not_newer(conn: &Connection) -> Result<(), String> {
+    let version: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if version > SCHEMA_VERSION {
+        return Err(format!(
+            "la base est en version {version}, cette application ne connaît que la version \
+             {SCHEMA_VERSION} : mets l'application à jour"
+        ));
+    }
+    Ok(())
+}
+
 // Crée / met à jour les tables. "user_version" permet de faire évoluer la base.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
@@ -628,6 +647,13 @@ pub fn init(app: &AppHandle) {
             None => return,
         },
     };
+
+    // Base plus récente que l'application : on n'y touche pas (ni sauvegarde, ni migration).
+    if let Err(problem) = check_not_newer(&conn) {
+        ::log::error!("Base de données non ouverte : {problem}");
+        crate::bot::log(app, format!("Base de données non ouverte : {problem}"));
+        return;
+    }
 
     // La sauvegarde du jour est faite AVANT toute modification de la structure.
     daily_backup(&conn, &path);
