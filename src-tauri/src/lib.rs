@@ -135,6 +135,7 @@ pub fn run() {
             tauri::async_runtime::spawn(outbox::worker(app.handle().clone(), outbox_rx));
             tauri::async_runtime::spawn(bot::auto::scheduler(app.handle().clone()));
             tauri::async_runtime::spawn(bot::auto::live_watcher(app.handle().clone()));
+            tauri::async_runtime::spawn(bot::overlay::serve(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -175,6 +176,9 @@ pub fn run() {
             bot::bets::bet_close,
             bot::bets::bet_resolve,
             bot::bets::bet_cancel,
+            bot::overlay::bot_overlay_set_settings,
+            bot::overlay::bot_overlay_default_settings,
+            bot::overlay::overlay_url,
             db::db_list_viewers,
             diagnostics::open_logs_folder
         ])

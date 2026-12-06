@@ -77,6 +77,9 @@ fn say(app: &AppHandle, role: Role, text: String) {
 pub fn emit_snapshot(app: &AppHandle) {
     let snap = app.state::<AppState>().db.bet_snapshot();
     if let Ok(s) = snap {
+        if let Some(bet) = &s {
+            super::overlay::update(app, bet);
+        }
         let _ = app.emit("bet-updated", s);
     }
 }

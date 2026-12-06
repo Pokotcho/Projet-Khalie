@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Overlay des bets</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", system-ui, sans-serif; }
+  #stage { position: absolute; left: 0; top: 0; width: 640px; transform-origin: 0 0; }
+  #card { position: relative; width: 100%; box-sizing: border-box; padding: 22px 26px; border-radius: 24px;
+    color: var(--text); background: var(--bg); display: flex; flex-direction: column; gap: 14px;
+    opacity: 0; transform: translateY(24px); transition: opacity .3s ease, transform .3s ease; }
+  #card.on { opacity: 1; transform: none;
+    transition: opacity var(--enter) var(--curve), transform var(--enter) var(--curve); }
+  .title { font-weight: 700; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+  .status { font-size: 16px; opacity: .75; }
+  .rows { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; flex-direction: column; gap: 6px; transition: opacity .4s ease; }
+  .row.dim { opacity: .35; }
+  .lab { display: flex; align-items: baseline; gap: 10px; font-size: 20px; }
+  .ltr { font-weight: 700; min-width: 22px; }
+  .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .odds { font-weight: 700; }
+  .pct { opacity: .75; min-width: 56px; text-align: right; }
+  .track { height: 16px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 99px;
+    transition: width var(--enter) var(--curve); }
+  .row.win .txt, .row.win .ltr { text-decoration: underline; text-underline-offset: 4px; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="card"></div></div>
+<script>
+"use strict";
+var params = new URLSearchParams(location.search);
+var preview = params.has("preview");
+var previewStatus = params.get("status") || "open";
+var card = document.getElementById("card");
+var stage = document.getElementById("stage");
+var nf = new Intl.NumberFormat("fr-FR");
+var CURVES = {
+  bounce: "cubic-bezier(.34,1.56,.64,1)",
+  linear: "linear",
+  accelerate: "cubic-bezier(.4,0,1,1)"
+};
+var HEX = /^#[0-9A-Fa-f]{6}$/;
+
+var lastKey = "";
+var lastSettings = "";
+var fails = 0;
+var parts = null; // { title, status, rows: [{row, txt, odds, pct, fill}] }
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text; // jamais innerHTML : les textes viennent du chat
+  return e;
+}
+
+// La page prend exactement la taille de la source navigateur d'OBS : le bloc est mis à l'échelle
+// pour remplir sa largeur (on peut donc agrandir ou réduire la source dans OBS).
+var stageWidth = 640;
+function fit() {
+  stage.style.width = stageWidth + "px";
+  stage.style.transform = "scale(" + innerWidth / stageWidth + ")";
+}
+addEventListener("resize", fit);
+fit();
+
+function rgba(hex, percent) {
+  var n = parseInt(hex.slice(1), 16);
+  return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + percent / 100 + ")";
+}
+
+function applySettings(s) {
+  var key = JSON.stringify(s);
+  if (key === lastSettings) return;
+  lastSettings = key;
+  var bg = HEX.test(s.bg_color) ? s.bg_color : "#130B24";
+  card.style.setProperty("--bg", rgba(bg, s.bg_opacity));
+  card.style.setProperty("--text", HEX.test(s.text_color) ? s.text_color : "#EFEDF6");
+  card.style.setProperty("--track", HEX.test(s.track_color) ? s.track_color : "#2A1D4D");
+  card.style.setProperty("--enter", Math.max(0, s.enter_secs) + "s");
+  card.style.setProperty("--curve", CURVES[s.curve] || CURVES.bounce);
+  stageWidth = s.width;
+  fit();
+  lastKey = ""; // les couleurs des barres peuvent avoir changé : on reconstruit
+}
+
+function barColor(s, i) {
+  var list = s.bar_colors && s.bar_colors.length ? s.bar_colors : ["#B79CFF"];
+  var c = list[i % list.length];
+  return HEX.test(c) ? c : "#B79CFF";
+}
+
+function odds(o) {
+  return o === null || o === undefined ? "\u2014" : "\u00d7" + o.toFixed(2).replace(".", ",");
+}
+
+function build(bet, s) {
+  card.textContent = "";
+  var title = el("div", "title");
+  var status = el("div", "status");
+  var rowsBox = el("div", "rows");
+  var rows = bet.options.map(function (o, i) {
+    var row = el("div", "row");
+    var lab = el("div", "lab");
+    var txt = el("span", "txt");
+    var oddsEl = el("span", "odds");
+    var pct = el("span", "pct");
+    lab.appendChild(el("span", "ltr", o.letter));
+    lab.appendChild(txt);
+    if (s.show_odds) lab.appendChild(oddsEl);
+    lab.appendChild(pct);
+    var track = el("div", "track");
+    var fill = el("div", "fill");
+    fill.style.background = barColor(s, i);
+    track.appendChild(fill);
+    row.appendChild(lab);
+    row.appendChild(track);
+    rowsBox.appendChild(row);
+    return { row: row, txt: txt, odds: oddsEl, pct: pct, fill: fill };
+  });
+  card.appendChild(title);
+  card.appendChild(rowsBox);
+  card.appendChild(status);
+  parts = { title: title, status: status, rows: rows };
+}
+
+function statusText(bet, d) {
+  var pot = nf.format(bet.pot) + " " + d.points_name;
+  var people = nf.format(bet.voters) + (bet.voters > 1 ? " parieurs" : " parieur");
+  if (bet.status === "open") return "Votes ouverts \u00b7 " + pot + " \u00b7 " + people;
+  if (bet.status === "closed") return "Votes termin\u00e9s \u00b7 " + pot + " \u00b7 " + people;
+  if (bet.status === "resolved") {
+    var w = bet.options.filter(function (o) { return o.idx === bet.winner; })[0];
+    return "Termin\u00e9" + (w ? " : r\u00e9ponse " + w.letter + " gagnante" : "") + " \u00b7 " + pot;
+  }
+  return "Bet annul\u00e9 \u00b7 mises rendues";
+}
+
+function render(bet, d) {
+  var s = d.settings;
+  var key = bet.id + ":" + bet.options.length;
+  var rebuilt = key !== lastKey;
+  if (rebuilt) { build(bet, s); lastKey = key; }
+  parts.title.textContent = bet.question;
+  parts.status.textContent = statusText(bet, d);
+  var done = bet.status === "resolved";
+  bet.options.forEach(function (o, i) {
+    var p = parts.rows[i];
+    p.txt.textContent = o.label;
+    p.odds.textContent = odds(o.odds);
+    p.pct.textContent = Math.round(o.percent) + " %";
+    p.row.classList.toggle("win", done && o.idx === bet.winner);
+    p.row.classList.toggle("dim", done && o.idx !== bet.winner);
+    var width = Math.max(0, Math.min(100, o.percent)) + "%";
+    if (rebuilt) {
+      // largeur 0 d'abord, puis la vraie largeur : les barres se remplissent à l'apparition
+      requestAnimationFrame(function () { requestAnimationFrame(function () { p.fill.style.width = width; }); });
+    } else {
+      p.fill.style.width = width;
+    }
+  });
+}
+
+function sample(d) {
+  var st = previewStatus;
+  var a = { idx: 0, letter: "A", label: "Oui", total: 1900, voters: 25, percent: 62, odds: 1.6 };
+  var b = { idx: 1, letter: "B", label: "Non", total: 1220, voters: 16, percent: 38, odds: 2.6 };
+  return { id: -1, question: "Le boss tombe-t-il avant 20 h ?", status: st, pot: 3120, voters: 41,
+    winner: st === "resolved" ? 0 : null, options: [a, b] };
+}
+
+function apply(d) {
+  fails = 0;
+  applySettings(d.settings);
+  var bet = preview ? sample(d) : d.bet;
+  var show = preview ? true : d.visible;
+  if (bet && show) {
+    render(bet, d);
+    requestAnimationFrame(function () { card.classList.add("on"); });
+  } else {
+    card.classList.remove("on");
+  }
+}
+
+function tick() {
+  fetch("/overlay/state", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(apply)
+    .catch(function () {
+      fails++;
+      if (fails >= 4) card.classList.remove("on"); // l'application est fermée : on masque
+    });
+}
+setInterval(tick, 500);
+tick();
+</script>
+</body>
+</html>

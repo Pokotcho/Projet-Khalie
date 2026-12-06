@@ -7,6 +7,7 @@ pub mod throne;
 pub mod bets;
 pub mod raid;
 pub mod links;
+pub mod overlay;
 
 use std::collections::HashMap;
 use std::fs;
@@ -132,6 +133,8 @@ pub struct BotConfig {
     pub links: LinkSettings, // filtre des liens
     #[serde(default)]
     pub send_limits: SendLimits, // limites d'envoi du bot
+    #[serde(default)]
+    pub overlay: overlay::OverlaySettings, // overlay OBS
 }
 
 
@@ -602,7 +605,8 @@ impl Default for BotConfig {
             bets: BetSettings::default(),
             raid: RaidSettings::default(),
             links: LinkSettings::default(),    
-            send_limits: SendLimits::default(), 
+            send_limits: SendLimits::default(),
+            overlay: overlay::OverlaySettings::default(), 
         }
     }
 }
@@ -615,6 +619,7 @@ pub struct BotState {
     user_last: Mutex<HashMap<(String, String), Instant>>,
     pub live: AtomicBool,     // la chaîne est-elle en direct ?
     pub chat_lines: AtomicU64, // nombre de messages vus dans le chat depuis le démarrage
+    pub overlay: overlay::Runtime,
 }
 
 impl BotState {
@@ -626,6 +631,7 @@ impl BotState {
             user_last: Mutex::new(HashMap::new()),
             live: AtomicBool::new(false),
             chat_lines: AtomicU64::new(0),
+            overlay: overlay::Runtime::new(),
         }
     }
 
