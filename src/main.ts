@@ -2,6 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+import "@fontsource/sora/400.css";
+import "@fontsource/sora/600.css";
+import "@fontsource/sora/700.css";
+
 import connexionHtml from "./views/connexion.html?raw";
 import onglets from "./views/onglets.html?raw";
 import chat from "./views/chat.html?raw";
@@ -13,6 +17,8 @@ import evenements from "./views/evenements.html?raw";
 import bets from "./views/bets.html?raw";
 import moderation from "./views/moderation.html?raw";
 import settings from "./views/parametres.html?raw";
+import { confirmDialog, flashSaved, initModalPanels, initSubTabs, initSwitchAnimation, makeDropdown, upgradeSelects } from "./ui";
+import { fillOverlayEditor, initOverlayEditor, type OverlaySettings } from "./overlayEditor";
 
 type Role = "streamer" | "bot";
 type Level = "everyone" | "moderator" | "streamer";
@@ -115,6 +121,7 @@ interface BotConfig {
   raid: RaidSettings;
   links: LinkSettings;
   send_limits: SendLimits;
+  overlay: OverlaySettings;
 }
 
 interface LinkSettings {
@@ -292,6 +299,34 @@ let currentTab: Tab = "chat";
 const $ = <T extends HTMLElement = HTMLElement>(selector: string): T =>
   document.querySelector<T>(selector)!;
 
+// Titre affiché en haut de chaque onglet.
+const TAB_TITLE: Record<Tab, string> = {
+  chat: "Chat",
+  commands: "Commandes",
+  auto: "Messages auto",
+  events: "Événements",
+  moderation: "Modération",
+  points: "Points",
+  bets: "Jeux",
+  database: "Base de données",
+  settings: "Paramètres",
+};
+
+// --- Thème clair / sombre ---
+type Theme = "light" | "dark";
+
+// Le choix enregistré, sinon le thème de Windows.
+function currentTheme(): Theme {
+  const saved = localStorage.getItem("theme");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  $("#theme-toggle").textContent = theme === "dark" ? "Thème clair" : "Thème sombre";
+}
+
 // --- Affichage : un seul endroit décide de ce qui est visible ---
 function render() {
   const hasStreamer = !!accounts.streamer;
@@ -325,19 +360,26 @@ function render() {
 
       const li = document.createElement("li");
 
-      const badge = document.createElement("span");
-      badge.className = `badge badge-${role}`;
-      badge.textContent = ROLE_LABEL[role];
-
+      const who = document.createElement("span");
       const name = document.createElement("strong");
       name.textContent = acc.login;
+      const roleText = document.createElement("small");
+      roleText.className = "role-text";
+      roleText.textContent = ROLE_LABEL[role].toLowerCase();
+      who.append(name, " ", roleText);
 
+      const actions = document.createElement("span");
+      actions.className = "acc-actions";
+      const ok = document.createElement("span");
+      ok.className = "chip-ok";
+      ok.textContent = "Connecté";
       const btn = document.createElement("button");
-      btn.className = "btn-small";
+      btn.className = "secondary";
       btn.textContent = "Déconnecter";
       btn.addEventListener("click", () => disconnect(role));
+      actions.append(ok, btn);
 
-      li.append(badge, " ", name, " ", btn);
+      li.append(who, actions);
       list.appendChild(li);
     }
   }
@@ -345,6 +387,7 @@ function render() {
 
   // Onglets : seulement quand les deux comptes sont connectés.
   $("#tabs").hidden = !both;
+  $("#page-title").textContent = both ? TAB_TITLE[currentTab] : "Connexion";
   $("#chat-section").hidden = !(both && currentTab === "chat");
   $("#commands-section").hidden = !(both && currentTab === "commands");
   $("#auto-section").hidden = !(both && currentTab === "auto");
@@ -475,67 +518,6 @@ function labelled(text: string, control: HTMLElement): HTMLLabelElement {
   return label;
 }
 
-// --- Cartes repliables ---
-// Une carte repliable : son titre (h2) devient un en-tête cliquable, le reste est caché ou affiché.
-function makeCollapsible(card: HTMLElement, startOpen: boolean) {
-  const title = card.querySelector<HTMLElement>(":scope > h2");
-  if (!title || card.classList.contains("collapsible")) return;
-  card.classList.add("collapsible");
-
-  const body = document.createElement("div");
-  body.className = "card-body";
-  while (title.nextSibling) body.append(title.nextSibling); // déplace les éléments, ids et écouteurs conservés
-  card.append(body);
-
-  const chevron = document.createElement("span");
-  chevron.className = "fold-chevron";
-  chevron.textContent = ">";
-  title.prepend(chevron);
-  title.classList.add("card-title");
-  title.tabIndex = 0;
-  title.setAttribute("role", "button");
-
-  const apply = (open: boolean) => {
-    card.classList.toggle("open", open);
-    body.hidden = !open;
-    title.setAttribute("aria-expanded", String(open));
-  };
-  apply(startOpen);
-
-  const flip = () => apply(!card.classList.contains("open"));
-  title.addEventListener("click", flip);
-  title.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      flip();
-    }
-  });
-}
-
-// Cartes à replier : un élément de la carte, et si elle est ouverte au départ.
-const COLLAPSIBLE_CARDS: [selector: string, open: boolean][] = [
-  ["#new-add", false], // Ajouter une commande simple
-  ["#bot-log", false], // Journal du bot
-  ["#auto-new-add", false], // Ajouter un message automatique
-  ["#points-save", false], // Réglages des points
-  ["#pcmd-add", false], // Ajouter une commande payante
-  ["#events-save", false], // Nouveau follower
-  ["#raid-save", false], // Raid
-  ["#links-save", true], // Liens
-  ["#throne-save", false], // Dons Throne
-  ["#throne-relay-save", false], // Relais Throne
-  ["#bet-new-add", true], // Nouveau bet
-  ["#bet-save", false], // Réglages des bets
-  ["#bet-save-messages", false], // Messages du bet
-];
-
-function initCollapsibleCards() {
-  for (const [selector, open] of COLLAPSIBLE_CARDS) {
-    const card = document.querySelector<HTMLElement>(selector)?.closest<HTMLElement>(".card");
-    if (card) makeCollapsible(card, open);
-  }
-}
-
 // --- Lignes repliables ---
 // Lignes ouvertes (par clé) : elles restent ouvertes quand une liste est rechargée.
 const OPEN_ROWS = new Set<string>();
@@ -570,187 +552,306 @@ function foldRow(row: HTMLElement, head: HTMLElement, body: HTMLElement, getKey:
   head.prepend(toggle);
 }
 
-function buildCommandRow(cmd: BotCommand, statusSelector = "#commands-status", withCost = false,): HTMLElement {
+// --- Gestionnaire de commandes : la liste à gauche, la commande choisie à droite ---
+
+// Commande choisie et filtre actif dans chaque liste (par identifiant de liste).
+const SELECTED_COMMAND: Record<string, string> = {};
+const COMMAND_FILTER: Record<string, "all" | "active"> = {};
+
+// Un réglage : son nom au-dessus, son champ en dessous.
+// `asLabel` à false pour les menus déroulants (un <label> relancerait le menu au clic).
+function block(text: string, control: HTMLElement, asLabel = true): HTMLElement {
+  const el = document.createElement(asLabel ? "label" : "div");
+  el.className = "lab";
+  const span = document.createElement("span");
+  span.textContent = text;
+  el.append(span, control);
+  return el;
+}
+
+function numberInput(value: number, max: number): HTMLInputElement {
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = "0";
+  input.max = String(max);
+  input.value = String(value);
+  return input;
+}
+
+function mountCommands(
+  listEl: HTMLElement,
+  commands: BotCommand[],
+  statusSelector: string,
+  withCost: boolean,
+) {
   const status = $(statusSelector);
-  let currentName = cmd.name;
-  let savedCost = cmd.cost;
-  const silent = SILENT_KINDS.includes(cmd.kind);
+  const key = listEl.id;
+  const list: BotCommand[] = commands.map((c) => ({ ...c })); // dernier état enregistré
+  const find = (name: string) => list.find((c) => c.name === name);
+  let selected = find(SELECTED_COMMAND[key] ?? "") ? SELECTED_COMMAND[key] : (list[0]?.name ?? "");
+  let detailEnabled: HTMLInputElement | null = null;
 
-  const row = document.createElement("div");
-  row.className = cmd.enabled ? "cmd" : "cmd disabled";
+  // Structure : une carte pour la liste, une carte pour la commande choisie.
+  const manager = document.createElement("div");
+  manager.className = "cmd-manager";
+  const listCard = document.createElement("section");
+  listCard.className = "card cmd-listcard";
+  const pills = document.createElement("div");
+  pills.className = "pills";
+  const items = document.createElement("div");
+  items.className = "cmd-items";
+  listCard.append(pills, items);
+  const detail = document.createElement("aside");
+  detail.className = "card cmd-detail";
+  manager.append(listCard, detail);
+  listEl.replaceChildren(manager);
 
-  // En-tête sur une ligne : case à cocher, nom, accès, coût, aperçu de la réponse, suppression.
-  const head = document.createElement("div");
-  head.className = "cmd-head";
-
-  const enabled = document.createElement("input");
-  enabled.type = "checkbox";
-  enabled.checked = cmd.enabled;
-  enabled.title = "Activer / désactiver cette commande";
-
-  const label = document.createElement("strong");
-  label.className = "cmd-label";
-  label.textContent = `!${cmd.name}`;
-
-  const levelTag = document.createElement("span");
-  levelTag.className = "cmd-tag";
-  levelTag.textContent = LEVEL_LABEL[cmd.level];
-
-  const costTag = document.createElement("span");
-  costTag.className = "cmd-tag";
-
-  const preview = document.createElement("span");
-  preview.className = "cmd-preview";
-
-  const refreshHead = (c: BotCommand) => {
-    label.textContent = `!${c.name}`;
-    levelTag.textContent = LEVEL_LABEL[c.level];
-    costTag.textContent = `${c.cost} pts`;
-    costTag.hidden = !(withCost && c.cost > 0);
-    preview.textContent = SILENT_KINDS.includes(c.kind) ? "" : c.response;
-  };
-  refreshHead(cmd);
-
-  head.append(enabled, label, levelTag, costTag, preview);
-
-  if (!cmd.builtin) {
-    const del = document.createElement("button");
-    del.className = "btn-small";
-    del.textContent = "Supprimer";
-    del.addEventListener("click", async () => {
-      try {
-        await invoke("bot_delete_command", { name: currentName });
-        OPEN_ROWS.delete(`cmd:${currentName}`);
-        status.textContent = `!${currentName} supprimée`;
-        await refreshCommandLists();
-      } catch (e) {
-        status.textContent = `Erreur : ${e}`;
-      }
-    });
-    head.append(del);
-  }
-
-  // Corps (replié par défaut) : nom, explication, réponse, réglages, bouton Enregistrer.
-  const body = document.createElement("div");
-  body.className = "cmd-body";
-
-  const nameInput = document.createElement("input");
-  nameInput.className = "name-input";
-  nameInput.value = cmd.name;
-  nameInput.maxLength = 25;
-  nameInput.title = "Nom de la commande (modifiable, puis Enregistrer)";
-
-  const nameRow = document.createElement("div");
-  nameRow.className = "field-row";
-  nameRow.append(labelled("Nom : !", nameInput));
-  body.append(nameRow);
-
-  // Explication du rôle de la commande.
-  const hintText = KIND_HINT[cmd.kind];
-  if (hintText) {
-    const hint = document.createElement("p");
-    hint.className = "hint";
-    hint.textContent = hintText;
-    body.append(hint);
-  }
-
-  // Zone de texte de la réponse (absente pour les commandes silencieuses).
-  const response = document.createElement("textarea");
-  response.value = cmd.response;
-  response.rows = 2;
-  response.maxLength = 500;
-  response.hidden = silent;
-
-  // Réglages. Certaines commandes ne peuvent pas être ouvertes à tout le monde.
-  const levelChoices = Object.entries(LEVEL_LABEL).filter(
-    ([value]) => !(MOD_ONLY_KINDS.includes(cmd.kind) && value === "everyone"),
-  );
-  const level = makeSelect(levelChoices, cmd.level);
-  const replyAs = makeSelect(
-    [
-      ["bot", "Bot"],
-      ["streamer", "Streamer"],
-    ],
-    cmd.reply_as,
-  );
-  const globalCd = document.createElement("input");
-  globalCd.type = "number";
-  globalCd.min = "0";
-  globalCd.max = "3600";
-  globalCd.value = String(cmd.global_cooldown);
-  const userCd = document.createElement("input");
-  userCd.type = "number";
-  userCd.min = "0";
-  userCd.max = "3600";
-  userCd.value = String(cmd.user_cooldown);
-  const cost = document.createElement("input");
-  cost.type = "number";
-  cost.min = "0";
-  cost.max = "1000000";
-  cost.value = String(cmd.cost);
-
-  const options = document.createElement("div");
-  options.className = "field-row";
-  options.append(labelled("Accessible à", level));
-  if (!silent) {
-    options.append(labelled("Compte qui répond", replyAs));
-  }
-  options.append(labelled("Délai global (s)", globalCd), labelled("Délai par viewer (s)", userCd));
-  if (!silent && withCost) {
-    options.append(labelled("Coût (points)", cost));
-  }
-
-  const saveBtn = document.createElement("button");
-  saveBtn.textContent = "Enregistrer";
-
-  const save = async () => {
-    const updated: BotCommand = {
-      ...cmd,
-      name: currentName,
-      enabled: enabled.checked,
-      response: response.value,
-      level: level.value as Level,
-      reply_as: replyAs.value as Role,
-      global_cooldown: Number(globalCd.value) || 0,
-      user_cooldown: Number(userCd.value) || 0,
-      cost: silent || !withCost ? cmd.cost : Number(cost.value) || 0,
-    };
+  // Enregistre une commande. `newName` : le nom voulu (le même s'il ne change pas).
+  const persist = async (updated: BotCommand, newName: string): Promise<boolean> => {
+    const oldName = updated.name;
+    const before = commandTab(find(oldName) ?? updated);
     try {
       const finalName = await invoke<string>("bot_update_command", {
         command: updated,
-        newName: nameInput.value,
+        newName,
       });
-
-      // Si la commande est renommée, sa ligne ouverte garde son état.
-      if (finalName !== currentName && OPEN_ROWS.delete(`cmd:${currentName}`)) {
-        OPEN_ROWS.add(`cmd:${finalName}`);
-      }
-      currentName = finalName;
-      nameInput.value = finalName;
-      updated.name = finalName;
-      refreshHead(updated);
-      row.classList.toggle("disabled", !enabled.checked);
+      const done: BotCommand = { ...updated, name: finalName };
+      const at = list.findIndex((c) => c.name === oldName);
+      if (at >= 0) list[at] = done;
+      if (selected === oldName) selected = finalName;
+      SELECTED_COMMAND[key] = selected;
       status.textContent = `!${finalName} enregistrée`;
-
       // Une commande qui gagne ou perd son coût change d'onglet.
-      const before = commandTab({ ...cmd, cost: savedCost });
-      savedCost = updated.cost;
-      if (commandTab(updated) !== before) {
-        await refreshCommandLists();
-      }
+      if (commandTab(done) !== before) await refreshCommandLists();
+      return true;
     } catch (e) {
       status.textContent = `Erreur : ${e}`;
+      return false;
     }
   };
 
-  // La case à cocher agit tout de suite (utile en direct) ; le reste s'enregistre avec le bouton.
-  enabled.addEventListener("change", save);
-  saveBtn.addEventListener("click", save);
+  // --- La liste ---
+  const renderList = () => {
+    const filter = COMMAND_FILTER[key] ?? "all";
 
-  body.append(response, options, saveBtn);
-  row.append(head, body);
-  foldRow(row, head, body, () => `cmd:${currentName}`);
-  return row;
+    pills.replaceChildren();
+    for (const [value, label] of [
+      ["all", "Toutes"],
+      ["active", "Actives"],
+    ] as const) {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = value === filter ? "pill flat on" : "pill flat";
+      pill.textContent = label;
+      pill.addEventListener("click", () => {
+        COMMAND_FILTER[key] = value;
+        renderList();
+      });
+      pills.append(pill);
+    }
+
+    items.replaceChildren();
+    for (const cmd of list.filter((c) => filter === "all" || c.enabled)) {
+      const wrap = document.createElement("div");
+      wrap.className = "lwrap" + (cmd.name === selected ? " on" : "") + (cmd.enabled ? "" : " off");
+
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "lrow flat";
+      const name = document.createElement("strong");
+      name.textContent = `!${cmd.name}`;
+      const preview = document.createElement("span");
+      preview.className = "lrow-desc";
+      preview.textContent = SILENT_KINDS.includes(cmd.kind)
+        ? (KIND_HINT[cmd.kind] ?? "")
+        : cmd.response;
+      const level = document.createElement("span");
+      level.className = "cmd-tag";
+      level.textContent = LEVEL_LABEL[cmd.level];
+      pick.append(name, preview, level);
+      if (withCost && cmd.cost > 0) {
+        const cost = document.createElement("span");
+        cost.className = "cmd-tag";
+        cost.textContent = `${cmd.cost} pts`;
+        pick.append(cost);
+      }
+      pick.addEventListener("click", () => {
+        selected = cmd.name;
+        SELECTED_COMMAND[key] = selected;
+        renderList();
+        renderDetail();
+      });
+
+      // L'interrupteur agit tout de suite (utile en direct).
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = cmd.enabled;
+      box.title = "Activer / désactiver cette commande";
+      box.setAttribute("aria-label", `Activer !${cmd.name}`);
+      box.addEventListener("change", async () => {
+        const wanted = box.checked;
+        const ok = await persist({ ...cmd, enabled: wanted }, cmd.name);
+        if (!ok) {
+          box.checked = !wanted;
+          return;
+        }
+        if (detailEnabled && cmd.name === selected) detailEnabled.checked = wanted;
+        renderList();
+      });
+
+      wrap.append(pick, box);
+      items.append(wrap);
+    }
+    if (!items.hasChildNodes()) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Aucune commande.";
+      items.append(empty);
+    }
+  };
+
+  // --- La commande choisie ---
+  const renderDetail = () => {
+    detail.replaceChildren();
+    detailEnabled = null;
+    const cmd = find(selected);
+    if (!cmd) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Choisis une commande dans la liste.";
+      detail.append(empty);
+      return;
+    }
+    const silent = SILENT_KINDS.includes(cmd.kind);
+
+    const title = document.createElement("h2");
+    title.className = "detail-title";
+    title.textContent = `!${cmd.name}`;
+
+    const activeRow = document.createElement("label");
+    activeRow.className = "switch-row";
+    const enabled = document.createElement("input");
+    enabled.type = "checkbox";
+    enabled.checked = cmd.enabled;
+    detailEnabled = enabled;
+    activeRow.append("Commande active", enabled);
+    enabled.addEventListener("change", async () => {
+      const wanted = enabled.checked;
+      const ok = await persist({ ...cmd, enabled: wanted }, cmd.name);
+      if (!ok) {
+        enabled.checked = !wanted;
+        return;
+      }
+      renderList();
+    });
+
+    const nameInput = document.createElement("input");
+    nameInput.className = "name-input";
+    nameInput.value = cmd.name;
+    nameInput.maxLength = 25;
+    nameInput.title = "Nom de la commande (modifiable, puis Enregistrer)";
+
+    detail.append(title, activeRow, block("Nom (sans le !)", nameInput));
+
+    // Explication du rôle de la commande.
+    const hintText = KIND_HINT[cmd.kind];
+    if (hintText) {
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = hintText;
+      detail.append(hint);
+    }
+
+    // Réponse (absente pour les commandes silencieuses).
+    const response = document.createElement("textarea");
+    response.value = cmd.response;
+    response.rows = 2;
+    response.maxLength = 500;
+    if (!silent) detail.append(block("Réponse du bot", response));
+
+    // Réglages. Certaines commandes ne peuvent pas être ouvertes à tout le monde.
+    const levelChoices = (Object.entries(LEVEL_LABEL) as [string, string][]).filter(
+      ([value]) => !(MOD_ONLY_KINDS.includes(cmd.kind) && value === "everyone"),
+    );
+    const level = makeDropdown(levelChoices, cmd.level);
+    const replyAs = makeDropdown(
+      [
+        ["bot", "Bot"],
+        ["streamer", "Streamer"],
+      ],
+      cmd.reply_as,
+    );
+    const globalCd = numberInput(cmd.global_cooldown, 3600);
+    const userCd = numberInput(cmd.user_cooldown, 3600);
+    const cost = numberInput(cmd.cost, 1_000_000);
+
+    const grid = document.createElement("div");
+    grid.className = "detail-grid";
+    grid.append(block("Accessible à", level, false));
+    if (!silent) grid.append(block("Compte qui répond", replyAs, false));
+    grid.append(block("Délai global (s)", globalCd), block("Délai par viewer (s)", userCd));
+    if (!silent && withCost) grid.append(block("Coût (points)", cost));
+    detail.append(grid);
+
+    const actions = document.createElement("div");
+    actions.className = "detail-actions";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.textContent = "Enregistrer";
+    saveBtn.addEventListener("click", async () => {
+      const base = find(selected);
+      if (!base) return;
+      const updated: BotCommand = {
+        ...base,
+        enabled: enabled.checked,
+        response: response.value,
+        level: level.value as Level,
+        reply_as: replyAs.value as Role,
+        global_cooldown: Number(globalCd.value) || 0,
+        user_cooldown: Number(userCd.value) || 0,
+        cost: silent || !withCost ? base.cost : Number(cost.value) || 0,
+      };
+      if (await persist(updated, nameInput.value)) {
+        const saved = find(selected);
+        if (saved) {
+          nameInput.value = saved.name;
+          title.textContent = `!${saved.name}`;
+        }
+        flashSaved(saveBtn);
+        renderList();
+      }
+    });
+    actions.append(saveBtn);
+
+    if (!cmd.builtin) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "secondary";
+      del.textContent = "Supprimer";
+      del.addEventListener("click", async () => {
+        const name = selected;
+        const sure = await confirmDialog({
+          title: `Supprimer !${name} ?`,
+          message: "Cette commande sera supprimée définitivement.",
+          confirmLabel: "Supprimer",
+        });
+        if (!sure) return;
+        try {
+          await invoke("bot_delete_command", { name });
+          status.textContent = `!${name} supprimée`;
+          delete SELECTED_COMMAND[key];
+          await refreshCommandLists();
+        } catch (e) {
+          status.textContent = `Erreur : ${e}`;
+        }
+      });
+      actions.append(del);
+    }
+    detail.append(actions);
+  };
+
+  renderList();
+  renderDetail();
 }
 
 async function loadCommands() {
@@ -759,28 +860,19 @@ async function loadCommands() {
   $("#counter-value").textContent = String(config.counter);
 
   const list = $("#commands-list");
-  list.replaceChildren();
-  for (const cmd of config.commands.filter((c) => commandTab(c) === "commands")) {
-    list.appendChild(buildCommandRow(cmd));
-  }
+  mountCommands(list, config.commands.filter((c) => commandTab(c) === "commands"), "#commands-status", false);
 }
 
 async function loadModerationCommands() {
   const config = await invoke<BotConfig>("bot_get_state");
   const list = $("#moderation-commands-list");
-  list.replaceChildren();
-  for (const cmd of config.commands.filter((c) => commandTab(c) === "moderation")) {
-    list.appendChild(buildCommandRow(cmd, "#moderation-commands-status"));
-  }
+  mountCommands(list, config.commands.filter((c) => commandTab(c) === "moderation"), "#moderation-commands-status", false);
 }
 
 async function loadPointsCommands() {
   const config = await invoke<BotConfig>("bot_get_state");
   const list = $("#points-commands-list");
-  list.replaceChildren();
-  for (const cmd of config.commands.filter((c) => commandTab(c) === "points")) {
-    list.appendChild(buildCommandRow(cmd, "#points-commands-status", true));
-  }
+  mountCommands(list, config.commands.filter((c) => commandTab(c) === "points"), "#points-commands-status", true);
 }
 
 async function refreshCommandLists() {
@@ -1201,12 +1293,14 @@ function renderLinkDomains() {
     name.textContent = domain; // textContent : jamais de HTML
 
     const remove = document.createElement("button");
-    remove.className = "btn-small";
-    remove.textContent = "Retirer";
+    remove.className = "chip-remove";
+    remove.textContent = "×";
+    remove.title = `Retirer ${domain}`;
+    remove.setAttribute("aria-label", `Retirer ${domain}`);
     remove.addEventListener("click", () => {
       linkDomains = linkDomains.filter((d) => d !== domain);
       renderLinkDomains();
-      $("#links-status").textContent = `${domain} retiré : clique sur Enregistrer.`;
+      void saveLinkSettings();
     });
 
     item.append(name, remove);
@@ -1214,21 +1308,34 @@ function renderLinkDomains() {
   }
 }
 
+// Le message d'état s'affiche dans la carte et dans la fenêtre des réglages.
+function setLinksStatus(text: string) {
+  $("#links-status").textContent = text;
+  $("#links-modal-status").textContent = text;
+}
+
+// « 600 » -> « timeout de 10 min »
+function timeoutText(secs: number): string {
+  if (secs < 60) return `timeout de ${secs} s`;
+  if (secs < 3600) return `timeout de ${Math.round(secs / 60)} min`;
+  if (secs < 86400) return `timeout de ${Math.round(secs / 3600)} h`;
+  return `timeout de ${Math.round(secs / 86400)} j`;
+}
+
 async function addLinkDomain() {
-  const status = $("#links-status");
   const input = $<HTMLInputElement>("#links-domain-new");
   try {
     const domain = await invoke<string>("links_normalize_domain", { input: input.value });
     if (linkDomains.includes(domain)) {
-      status.textContent = `${domain} est déjà dans la liste.`;
+      setLinksStatus(`${domain} est déjà dans la liste.`);
       return;
     }
     linkDomains = [...linkDomains, domain].sort();
     input.value = "";
     renderLinkDomains();
-    status.textContent = `${domain} ajouté : clique sur Enregistrer.`;
+    await saveLinkSettings(); // enregistré tout de suite, sans bouton
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    setLinksStatus(`Erreur : ${e}`);
   }
 }
 
@@ -1247,13 +1354,12 @@ function collectLinkSettings(): LinkSettings {
 }
 
 async function saveLinkSettings() {
-  const status = $("#links-status");
   try {
     await invoke("bot_links_set_settings", { settings: collectLinkSettings() });
     await loadLinks(); // relit la liste telle que l'application l'a enregistrée
-    status.textContent = "Enregistré";
+    setLinksStatus("Enregistré");
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    setLinksStatus(`Erreur : ${e}`);
   }
 }
 
@@ -1270,6 +1376,7 @@ async function loadLinks() {
   $<HTMLSelectElement>("#links-warn-reply-as").value = l.warn_reply_as;
   linkDomains = [...l.allowed_domains];
   renderLinkDomains();
+  $("#links-timeout-hint").textContent = timeoutText(l.timeout_secs);
 }
 
 // --- Raid ---
@@ -1332,9 +1439,17 @@ function collectThroneSettings(): ThroneSettings {
   };
 }
 
+// Vrai quand on a cliqué sur « Modifier » : le formulaire du relais est affiché même avec un token.
+let throneEditing = false;
+
 async function refreshThroneToken() {
   const has = await invoke<boolean>("throne_has_token");
-  $("#throne-token-state").textContent = has ? "Token enregistré" : "Aucun token enregistré";
+  // Token enregistré : une ligne « Throne  Connecté » ; le formulaire revient avec « Modifier ».
+  $("#throne-conn-row").hidden = !has;
+  $("#throne-form").hidden = has && !throneEditing;
+  $<HTMLInputElement>("#throne-token").placeholder = has
+    ? "laisser vide pour garder le token actuel"
+    : "coller le token ici";
 }
 
 // Enregistre les réglages, et le token s'il vient d'être saisi. Renvoie false en cas d'erreur.
@@ -1348,6 +1463,8 @@ async function saveThroneSettings(statusSelector = "#throne-status"): Promise<bo
       await invoke("throne_set_token", { token });
       tokenInput.value = "";
     }
+    
+    throneEditing = false;
     await refreshThroneToken();
     status.textContent = "Enregistré";
     return true;
@@ -1505,6 +1622,7 @@ async function loadBets() {
   $<HTMLInputElement>("#bet-mods-vote").checked = config.bets.mods_can_vote;
   $<HTMLSelectElement>("#bet-reply-as").value = config.bets.reply_as;
   fillBetTexts(config.bets);
+  fillOverlayEditor(config.overlay);
   renderBet(await invoke<BetSnapshot | null>("bet_get_state"));
 }
 
@@ -1586,6 +1704,15 @@ async function createBet() {
 
 // --- Démarrage ---
 window.addEventListener("DOMContentLoaded", async () => {
+    // Interrupteurs animés
+    initSwitchAnimation();
+    // Thème clair / sombre
+    applyTheme(currentTheme());
+    $("#theme-toggle").addEventListener("click", () => {
+      const next: Theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("theme", next);
+      applyTheme(next);
+  });
 
   // Insère les vues (src/views/) dans la page. Doit passer AVANT les écouteurs ci-dessous.
   $("#views").innerHTML = [
@@ -1601,7 +1728,11 @@ window.addEventListener("DOMContentLoaded", async () => {
     moderation,
     settings,
   ].join("\n");
-  initCollapsibleCards();
+  upgradeSelects($("#views"));
+
+  initSubTabs($("#views"));
+  initModalPanels($("#views"));
+  initOverlayEditor();
 
   // Boutons des cartes de connexion.
   for (const role of ROLES) {
@@ -1654,6 +1785,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#raid-test").addEventListener("click", testRaid);
   $("#links-save").addEventListener("click", saveLinkSettings);
   $("#links-domain-add").addEventListener("click", addLinkDomain);
+  $("#links-enabled").addEventListener("change", saveLinkSettings); // l'interrupteur agit tout de suite
   $("#links-domain-new").addEventListener("keydown", (e) => {
     if ((e as KeyboardEvent).key === "Enter") addLinkDomain();
   });
@@ -1662,6 +1794,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#throne-relay-save").addEventListener("click", () => saveThroneSettings("#throne-relay-status"));
   $<HTMLInputElement>("#throne-enabled").addEventListener("change", () => saveThroneSettings());
   $("#throne-test-conn").addEventListener("click", testThroneConnection);
+  $("#throne-edit").addEventListener("click", () => {
+    throneEditing = true;
+    void refreshThroneToken();
+  });
   $("#throne-test-msg").addEventListener("click", testThroneMessage);
 
   $("#tab-bets").addEventListener("click", () => switchTab("bets"));

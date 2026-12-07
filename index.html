@@ -9,15 +9,19 @@
   </head>
 
   <body>
-    <main class="container">
-      <h1>Contrôle du stream</h1>
+    <p id="loading" class="hint loading">Vérification des connexions…</p>
 
-      <p id="loading" class="hint">Vérification des connexions…</p>
+    <div id="app" class="app" hidden>
+      <header class="topbar">
+        <div>
+          <div class="hello">Contrôle du stream</div>
+          <h1 id="page-title">Chat</h1>
+        </div>
+        <button id="theme-toggle" class="secondary" type="button">Thème sombre</button>
+      </header>
 
       <!-- Le contenu vient des fichiers de src/views/ (insérés par main.ts au démarrage). -->
-      <div id="app" hidden>
-        <div id="views"></div>
-      </div>
-    </main>
+      <div id="views"></div>
+    </div>
   </body>
 </html>

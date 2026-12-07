@@ -14,12 +14,12 @@
     "windows": [
       {
         "title": "projet-khalie",
-        "width": 800,
-        "height": 600
+        "width": 1280,
+        "height": 820
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

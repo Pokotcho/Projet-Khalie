@@ -1,121 +1,148 @@
 <section id="events-section" hidden>
-  <div class="card">
-    <h2>Nouveau follower</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="events-follow-enabled" />
-      <strong>Message de bienvenue actif</strong>
-    </label>
-    <div class="field-row">
-      <label class="field">
+  <div class="ev-grid">
+    <div class="card ev-card">
+      <div class="card-head">
+        <div>
+          <h2>Nouveau follower</h2>
+          <p class="hint">Un message de bienvenue à chaque nouveau follower. Les refollows n'en reçoivent pas.</p>
+        </div>
+        <label class="switch-row" title="Message de bienvenue actif">
+          <span>Actif</span>
+          <input type="checkbox" id="events-follow-enabled" />
+        </label>
+      </div>
+
+      <div class="lab">
+        <span>Compte qui écrit</span>
+        <select id="events-reply-as" class="dd-select">
+          <option value="bot">Bot</option>
+          <option value="streamer">Streamer</option>
+        </select>
+      </div>
+      <label class="switch-row opt-row">
         <input type="checkbox" id="events-only-live" />
-        Seulement quand le stream est en direct
+        <span>Seulement quand le stream est en direct</span>
       </label>
-      <label class="field">
-        Compte qui écrit :
-        <select id="events-reply-as">
+      <label class="lab">
+        <span>Message</span>
+        <textarea id="events-follow-message" rows="2" maxlength="500" class="auto-textarea"></textarea>
+      </label>
+      <p class="hint">
+        Champs : <code>[@pseudo]</code> (mentionne le nouveau follower) et <code>[pseudo]</code>
+        (son nom sans @). Au moins 5 secondes entre deux messages.
+      </p>
+      <div class="card-foot">
+        <button id="events-save">Enregistrer</button>
+        <span id="events-status" class="hint"></span>
+      </div>
+    </div>
+
+    <div class="card ev-card">
+      <div class="card-head">
+        <div>
+          <h2>Raid</h2>
+          <p class="hint">Shoutout automatique quand la chaîne reçoit un raid.</p>
+        </div>
+        <label class="switch-row" title="Shoutout automatique actif">
+          <span>Actif</span>
+          <input type="checkbox" id="raid-enabled" />
+        </label>
+      </div>
+
+      <div class="detail-grid">
+        <label class="lab">
+          <span>Taille minimale (viewers)</span>
+          <input type="number" id="raid-min-viewers" min="0" max="100000" />
+        </label>
+        <label class="lab">
+          <span>Attendre avant (secondes)</span>
+          <input type="number" id="raid-delay" min="0" max="60" />
+        </label>
+      </div>
+      <p class="hint">
+        Shoutout officiel de Twitch (la carte de la chaîne s'affiche sur le stream), envoyé avec le
+        compte du streamer, sans message dans le chat. 0 viewer minimum = tous les raids. Twitch
+        impose que la chaîne soit en direct, un shoutout toutes les 2 minutes au plus, et un seul
+        par chaîne et par heure.
+      </p>
+      <div class="card-foot">
+        <button id="raid-save">Enregistrer</button>
+        <span id="raid-status" class="hint"></span>
+      </div>
+
+      <div class="test-box">
+        <label class="lab">
+          <span>Tester avec une chaîne</span>
+          <input id="raid-test-login" placeholder="pseudo" maxlength="25" />
+        </label>
+        <button id="raid-test" class="secondary">Envoyer un shoutout de test</button>
+      </div>
+      <p class="hint">Le test envoie un vrai shoutout : la chaîne indiquée doit être en direct, comme la tienne.</p>
+    </div>
+  </div>
+
+  <div class="card ev-card">
+    <div class="card-head">
+      <div>
+        <h2>Dons Throne</h2>
+        <p class="hint">
+          Désactivé : les dons sont quand même enregistrés, mais rien n'est écrit dans le chat.
+          L'adresse et le token du relais se règlent dans l'onglet Paramètres.
+        </p>
+      </div>
+      <label class="switch-row" title="Messages de remerciement actifs">
+        <span>Actif</span>
+        <input type="checkbox" id="throne-enabled" />
+      </label>
+    </div>
+
+    <div class="detail-grid">
+      <div class="lab">
+        <span>Compte qui écrit</span>
+        <select id="throne-reply-as" class="dd-select">
           <option value="bot">Bot</option>
           <option value="streamer">Streamer</option>
         </select>
-      </label>
-    </div>
-    <textarea
-      id="events-follow-message"
-      rows="2"
-      maxlength="500"
-      class="auto-textarea"
-    ></textarea>
-    <p class="hint">
-      Champs : <code>[@pseudo]</code> (mentionne le nouveau follower) et
-      <code>[pseudo]</code> (son nom sans @). Un message par nouveau follower, au moins
-      5 secondes entre deux messages. Les refollows ne reçoivent aucun message.
-    </p>
-    <button id="events-save">Enregistrer</button>
-    <p id="events-status" class="hint"></p>
-  </div>
-
-  <div class="card">
-    <h2>Raid</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="raid-enabled" />
-      <strong>Shoutout automatique quand la chaîne reçoit un raid</strong>
-    </label>
-    <div class="field-row">
-      <label class="field">
-        Taille minimale du raid (viewers) :
-        <input type="number" id="raid-min-viewers" min="0" max="100000" />
-      </label>
-      <label class="field">
-        Attendre avant le shoutout (secondes) :
-        <input type="number" id="raid-delay" min="0" max="60" />
-      </label>
-    </div>
-    <p class="hint">
-      Shoutout officiel de Twitch (la carte de la chaîne s'affiche sur le stream), envoyé avec
-      le compte du streamer, sans message dans le chat. 0 viewer minimum = tous les raids.
-      Twitch impose que la chaîne soit en direct, un shoutout toutes les 2 minutes au plus, et
-      un seul par chaîne et par heure.
-    </p>
-    <button id="raid-save">Enregistrer</button>
-    <p id="raid-status" class="hint"></p>
-    <div class="field-row">
-      <label class="field">
-        Tester avec la chaîne :
-        <input id="raid-test-login" placeholder="pseudo" maxlength="25" />
-      </label>
-      <button id="raid-test" class="btn-small">Envoyer un shoutout de test</button>
-    </div>
-    <p class="hint">
-      Le test envoie un vrai shoutout : la chaîne indiquée doit être en direct, comme la tienne.
-    </p>
-  </div>
-
-  <div class="card">
-    <h2>Dons Throne</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="throne-enabled" />
-      <strong>Messages de remerciement actifs</strong> (désactivé : les dons sont quand même
-      enregistrés, mais rien n'est écrit dans le chat)
-    </label>
-
-    <p class="hint">
-      L'adresse et le token du relais se règlent dans l'onglet Paramètres.
-    </p>
-
-    <div class="field-row">
-      <label class="field">
-        Compte qui écrit :
-        <select id="throne-reply-as">
-          <option value="bot">Bot</option>
-          <option value="streamer">Streamer</option>
-        </select>
-      </label>
-      <label class="field">
-        Nom d'un donateur anonyme :
+      </div>
+      <label class="lab">
+        <span>Nom d'un donateur anonyme</span>
         <input id="throne-anon" maxlength="50" />
       </label>
     </div>
 
-    <p class="hint"><strong>Cadeau offert</strong></p>
-    <textarea id="throne-gift" rows="2" maxlength="500" class="auto-textarea"></textarea>
-    <p class="hint"><strong>Contribution à un cadeau</strong></p>
-    <textarea id="throne-contribution" rows="2" maxlength="500" class="auto-textarea"></textarea>
-    <p class="hint"><strong>Cadeau entièrement financé (cagnotte)</strong></p>
-    <textarea id="throne-crowdfunded" rows="2" maxlength="500" class="auto-textarea"></textarea>
+    <label class="lab">
+      <span>Cadeau offert</span>
+      <textarea id="throne-gift" rows="2" maxlength="500" class="auto-textarea"></textarea>
+    </label>
+    <label class="lab">
+      <span>Contribution à un cadeau</span>
+      <textarea id="throne-contribution" rows="2" maxlength="500" class="auto-textarea"></textarea>
+    </label>
+    <label class="lab">
+      <span>Cadeau entièrement financé (cagnotte)</span>
+      <textarea id="throne-crowdfunded" rows="2" maxlength="500" class="auto-textarea"></textarea>
+    </label>
     <p class="hint">
       Champs : <code>[donateur]</code>, <code>[objet]</code>, <code>[montant]</code> (dans la
       devise du paiement, par exemple « 25,50 EUR ») et <code>[message]</code> (le message du
       donateur, s'il y en a un). Une cagnotte n'a pas de donateur.
     </p>
 
-    <div class="field-row">
+    <div class="card-foot">
       <button id="throne-save">Enregistrer</button>
-      <select id="throne-test-kind">
-        <option value="gift_purchased">Cadeau offert</option>
-        <option value="contribution_purchased">Contribution (anonyme)</option>
-        <option value="gift_crowdfunded">Cagnotte</option>
-      </select>
-      <button id="throne-test-msg" class="btn-small">Envoyer un message de test dans le chat</button>
+      <span id="throne-status" class="hint"></span>
     </div>
-    <p id="throne-status" class="hint"></p>
+
+    <div class="test-box">
+      <div class="lab">
+        <span>Message de test</span>
+        <select id="throne-test-kind" class="dd-select">
+          <option value="gift_purchased">Cadeau offert</option>
+          <option value="contribution_purchased">Contribution (anonyme)</option>
+          <option value="gift_crowdfunded">Cagnotte</option>
+        </select>
+      </div>
+      <button id="throne-test-msg" class="secondary">Envoyer dans le chat</button>
+    </div>
   </div>
 </section>

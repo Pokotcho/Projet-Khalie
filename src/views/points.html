@@ -73,33 +73,43 @@
 
   <div id="points-commands-list"></div>
 
-  <div class="card">
-    <h2>Ajouter une commande payante</h2>
-    <div class="field-row">
-      <label class="field">
-        Nom : !
+  <div class="card ev-card">
+    <div class="card-head">
+      <div>
+        <h2>Ajouter une commande payante</h2>
+        <p class="hint">Une commande que les viewers paient avec leurs points.</p>
+      </div>
+    </div>
+    <div class="detail-grid three">
+      <label class="lab">
+        <span>Nom (sans le !)</span>
         <input id="pcmd-name" placeholder="exemple" maxlength="25" />
       </label>
-      <label class="field">
-        Coût (points) :
+      <label class="lab">
+        <span>Coût (points)</span>
         <input type="number" id="pcmd-cost" min="1" max="1000000" />
       </label>
-      <label class="field">
-        Accessible à :
-        <select id="pcmd-level">
+      <div class="lab">
+        <span>Accessible à</span>
+        <select id="pcmd-level" class="dd-select">
           <option value="everyone">Tout le monde</option>
           <option value="moderator">Modérateurs</option>
           <option value="streamer">Streamer seulement</option>
         </select>
-      </label>
+      </div>
     </div>
-    <textarea
-      id="pcmd-response"
-      class="auto-textarea"
-      rows="2"
-      maxlength="500"
-      placeholder="Réponse du bot, par exemple : [@pseudo] voici ta récompense !"
-    ></textarea>
-    <button id="pcmd-add">Ajouter la commande</button>
+    <label class="lab">
+      <span>Réponse du bot</span>
+      <textarea
+        id="pcmd-response"
+        class="auto-textarea"
+        rows="2"
+        maxlength="500"
+        placeholder="Par exemple : [@pseudo] voici ta récompense !"
+      ></textarea>
+    </label>
+    <div class="card-foot">
+      <button id="pcmd-add">Ajouter la commande</button>
+    </div>
   </div>
 </section>

@@ -1,159 +1,158 @@
 <section id="settings-section" hidden>
-  <div class="card">
-    <h2>Comptes Twitch</h2>
-    <ul id="settings-accounts-list" class="accounts"></ul>
-    <p class="hint">
-      Pour changer de compte, déconnecte-le puis reconnecte-toi avec l'autre : l'application
-      te demandera de le connecter à nouveau.
-    </p>
-  </div>
+  <div class="ev-grid equal">
+    <div class="card ev-card">
+      <div class="card-head">
+        <div><h2>Connexions</h2></div>
+      </div>
 
-  <div class="card">
-    <h2>Bot</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="bot-enabled" />
-      <strong>Bot actif</strong> (décoché : le bot ne répond plus à aucune commande)
-    </label>
-  </div>
+      <div class="acc-group">
+        <ul id="settings-accounts-list" class="accounts"></ul>
 
-  <div class="card">
-    <h2>Limites d'envoi du bot</h2>
-    <p class="hint">
-      Pour éviter que le bot ne spamme le chat. Les messages des bets ignorent le délai
-      minimum pour pouvoir partir à la suite.
-    </p>
-    <div class="field-row">
-      <label class="field">
-        Délai minimum entre deux messages (secondes) :
-        <input type="number" id="send-gap" min="0" max="60" step="0.1" />
+        <!-- Token enregistré : une ligne comme pour les comptes Twitch -->
+        <ul id="throne-conn-row" class="accounts" hidden>
+          <li>
+            <span><strong>Throne</strong> <small class="role-text">connexion au relais</small></span>
+            <span class="acc-actions">
+              <span class="chip-ok">Connecté</span>
+              <button id="throne-test-conn" class="secondary">Tester</button>
+              <button id="throne-edit" class="secondary">Modifier</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <div id="throne-form" class="ev-form">
+        <div class="group-title">Relais Throne</div>
+        <label class="lab">
+          <span>Adresse du relais</span>
+          <input id="throne-url" placeholder="https://khalie-relay.xxx.workers.dev" maxlength="200" />
+        </label>
+        <label class="lab">
+          <span>Token du relais</span>
+          <input type="password" id="throne-token" placeholder="coller le token ici" maxlength="200" autocomplete="off" />
+        </label>
+        <div class="card-foot">
+          <button id="throne-relay-save">Enregistrer</button>
+        </div>
+      </div>
+      <p id="throne-relay-status" class="hint"></p>
+    </div>
+
+    <div class="card ev-card">
+      <div class="card-head">
+        <div><h2>Bot et points</h2></div>
+      </div>
+      <label class="switch-row set-row">
+        <span><strong>Bot actif</strong> <small class="hint">répond aux commandes</small></span>
+        <input type="checkbox" id="bot-enabled" />
       </label>
-      <label class="field">
-        Messages maximum par 30 secondes :
-        <input type="number" id="send-max" min="1" max="20" />
-      </label>
-      <label class="field">
-        Un message en attente plus de (secondes) est effacé, 0 = jamais :
-        <input type="number" id="send-max-wait" min="0" max="300" />
+      <label class="switch-row set-row">
+        <span><strong>Points de présence actifs</strong> <small class="hint">pendant le direct</small></span>
+        <input type="checkbox" id="points-enabled" />
       </label>
     </div>
-    <button id="send-save">Enregistrer</button>
-    <p id="send-status" class="hint"></p>
-  </div>
 
-  <div class="card">
-    <h2>Points de chaîne</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="points-enabled" />
-      <strong>Points de présence actifs</strong> (distribués seulement pendant le direct)
-    </label>
-    <p class="hint">
-      Le nom des points, le rythme de distribution et les bonus se règlent dans l'onglet Points.
-    </p>
-  </div>
-
-  <div class="card">
-    <h2>Liens</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="links-enabled" />
-      <strong>Filtre des liens actif</strong>
-    </label>
-    <p class="hint">
-      Un message qui contient un lien vers un site absent de la liste blanche est supprimé et
-      son auteur reçoit un timeout. Le streamer et le bot sont toujours exemptés. Les abonnés
-      ne sont pas exemptés.
-    </p>
-
-    <div class="field-row">
-      <label class="field">
-        Durée du timeout (secondes) :
-        <input type="number" id="links-timeout" min="1" max="1209600" />
-      </label>
-      <label class="field">
-        Durée d'une autorisation !permit (secondes) :
-        <input type="number" id="links-permit" min="1" max="3600" />
-      </label>
+    <div class="card ev-card">
+      <div class="card-head">
+        <div><h2>Limites d'envoi du bot</h2></div>
+      </div>
+      <div class="detail-grid three">
+        <label class="lab">
+          <span>Délai entre deux messages (s)</span>
+          <input type="number" id="send-gap" min="0" max="60" step="0.1" />
+        </label>
+        <label class="lab">
+          <span>Maximum par 30 s</span>
+          <input type="number" id="send-max" min="1" max="20" />
+        </label>
+        <label class="lab">
+          <span title="0 = jamais">Attente maximale (s)</span>
+          <input type="number" id="send-max-wait" min="0" max="300" />
+        </label>
+      </div>
+      <div class="card-foot">
+        <button id="send-save">Enregistrer</button>
+        <span id="send-status" class="hint"></span>
+      </div>
     </div>
-    <div class="field-row">
-      <label class="field">
+
+    <div class="card ev-card">
+      <div class="card-head">
+        <div><h2>Filtre des liens</h2></div>
+        <button type="button" class="icon-btn" data-opens="links-modal" aria-label="Réglages du filtre des liens" title="Réglages du filtre des liens">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        </button>
+      </div>
+      <label class="switch-row set-row">
+        <span><strong>Filtre actif</strong> <small id="links-timeout-hint" class="hint"></small></span>
+        <input type="checkbox" id="links-enabled" />
+      </label>
+      <ul id="links-domains" class="domain-list"></ul>
+      <div class="add-row">
+        <input id="links-domain-new" placeholder="Ajouter un site" maxlength="100" aria-label="Ajouter un site" />
+        <button id="links-domain-add" class="secondary">Ajouter</button>
+      </div>
+      <p id="links-status" class="hint"></p>
+    </div>
+  </div>
+
+  <div class="card ev-card">
+    <div class="card-head">
+      <div><h2>Journal du bot</h2></div>
+      <button id="open-logs" class="secondary">Ouvrir le dossier des journaux</button>
+    </div>
+    <div id="bot-log" class="chat-log small"></div>
+  </div>
+
+  <!-- Réglages du filtre des liens : fenêtre ouverte par l'engrenage (déplacée dans <body> au démarrage) -->
+  <div id="links-modal" class="modal-backdrop" data-panel hidden>
+    <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="links-modal-title">
+      <div class="card-head">
+        <div><h2 id="links-modal-title">Réglages du filtre des liens</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+      </div>
+
+      <div class="detail-grid">
+        <label class="lab">
+          <span>Durée du timeout (s)</span>
+          <input type="number" id="links-timeout" min="1" max="1209600" />
+        </label>
+        <label class="lab">
+          <span>Autorisation !permit (s)</span>
+          <input type="number" id="links-permit" min="1" max="3600" />
+        </label>
+      </div>
+      <label class="switch-row opt-row">
         <input type="checkbox" id="links-exempt-mods" />
-        Les modérateurs peuvent poster des liens
+        <span>Les modérateurs peuvent poster des liens</span>
       </label>
-      <label class="field">
+      <label class="switch-row opt-row">
         <input type="checkbox" id="links-exempt-vips" />
-        Les VIP peuvent poster des liens
+        <span>Les VIP peuvent poster des liens</span>
       </label>
-    </div>
 
-    <h3 class="sub-title">Message d'avertissement</h3>
-    <label class="switch-row">
-      <input type="checkbox" id="links-warn-enabled" />
-      <strong>Avertir dans le chat</strong> (décoché : le timeout reste appliqué, sans message)
-    </label>
-    <div class="field-row">
-      <label class="field">
-        Compte qui écrit :
-        <select id="links-warn-reply-as">
+      <div class="group-title">Message d'avertissement</div>
+      <label class="switch-row opt-row">
+        <input type="checkbox" id="links-warn-enabled" />
+        <span>Avertir dans le chat</span>
+      </label>
+      <div class="lab">
+        <span>Compte qui écrit</span>
+        <select id="links-warn-reply-as" class="dd-select">
           <option value="bot">Bot</option>
           <option value="streamer">Streamer</option>
         </select>
+      </div>
+      <label class="lab">
+        <span>Message</span>
+        <textarea id="links-warn-message" rows="2" maxlength="500" class="auto-textarea"></textarea>
+        <small class="hint">Champs : <code>[@pseudo]</code>, <code>[pseudo]</code></small>
       </label>
-    </div>
-    <textarea id="links-warn-message" rows="2" maxlength="500" class="auto-textarea"></textarea>
-    <p class="hint">
-      Champs : <code>[@pseudo]</code> (mentionne l'auteur) et <code>[pseudo]</code> (son nom sans
-      @). Un seul avertissement par viewer et par minute. Le message ne peut pas commencer par
-      « / » ni par « . ».
-    </p>
 
-    <h3 class="sub-title">Sites autorisés (liste blanche)</h3>
-    <p class="hint">
-      Un site autorisé couvre ses sous-domaines : <code>youtube.com</code> autorise aussi
-      <code>www.youtube.com</code>.
-    </p>
-    <ul id="links-domains" class="domain-list"></ul>
-    <div class="field-row">
-      <label class="field">
-        Ajouter un site :
-        <input id="links-domain-new" placeholder="exemple.com" maxlength="100" />
-      </label>
-      <button id="links-domain-add" class="btn-small">Ajouter</button>
+      <div class="card-foot">
+        <button id="links-save">Enregistrer</button>
+        <span id="links-modal-status" class="hint"></span>
+      </div>
     </div>
-
-    <button id="links-save">Enregistrer</button>
-    <p id="links-status" class="hint"></p>
-  </div>
-
-  <div class="card">
-    <h2>Relais Throne</h2>
-    <p class="hint">
-      Connexion au relais Cloudflare qui reçoit les dons Throne. Les messages de remerciement
-      se règlent dans l'onglet Événements.
-    </p>
-    <div class="field-row">
-      <label class="field">
-        Adresse du relais :
-        <input id="throne-url" placeholder="https://khalie-relay.xxx.workers.dev" size="42" maxlength="200" />
-      </label>
-    </div>
-    <div class="field-row">
-      <label class="field">
-        Token du relais :
-        <input type="password" id="throne-token" placeholder="coller le token ici" size="30" maxlength="200" autocomplete="off" />
-      </label>
-      <span id="throne-token-state" class="hint"></span>
-    </div>
-    <div class="field-row">
-      <button id="throne-relay-save">Enregistrer</button>
-      <button id="throne-test-conn" class="btn-small">Tester la connexion au relais</button>
-    </div>
-    <p id="throne-relay-status" class="hint"></p>
-  </div>
-
-  <div class="card">
-    <h2>Journal du bot</h2>
-    <div id="bot-log" class="chat-log small"></div>
-    <p>
-      <button id="open-logs" class="btn-small">Ouvrir le dossier des journaux</button>
-    </p>
   </div>
 </section>
