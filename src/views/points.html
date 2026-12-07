@@ -1,57 +1,16 @@
 <section id="points-section" hidden>
-  <div class="card">
-    <h2>Points de chaîne</h2>
-
-    <div class="field-row">
-      <label class="field">
-        Nom des points :
-        <input id="points-name" maxlength="30" />
-      </label>
-      <label class="field">
-        Toutes les (minutes) :
-        <input type="number" id="points-interval" min="1" max="60" />
-      </label>
-      <label class="field">
-        Points donnés à chaque fois :
-        <input type="number" id="points-amount" min="1" max="10000" />
-      </label>
+    <div class="card ev-card">
+    <div class="card-head">
+      <div><h2>Points de chaîne</h2></div>
+      <button type="button" class="icon-btn" data-opens="points-modal" aria-label="Réglages des points de chaîne" title="Réglages des points de chaîne">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      </button>
     </div>
-
-    <div class="field-row">
-      <label class="field">
-        Bonus de série tous les (streams d'affilée) :
-        <input type="number" id="points-streak-every" min="0" max="1000" />
-      </label>
-      <label class="field">
-        Points du bonus :
-        <input type="number" id="points-streak-bonus" min="0" max="100000" />
-      </label>
-      <label class="field">
-        Deux directs écartés de moins de (minutes) = un seul stream :
-        <input type="number" id="points-stream-gap" min="1" max="1440" />
-      </label>
+    <div class="sum-list">
+      <div class="sum-line"><strong>Distribution</strong> <small id="points-sum-main" class="hint"></small></div>
+      <div class="sum-line"><strong>Bonus de série</strong> <small id="points-sum-bonus" class="hint"></small></div>
+      <div class="sum-line"><strong>Comptes exclus</strong> <small id="points-sum-excluded" class="hint"></small></div>
     </div>
-    <p class="hint">
-      Un viewer compte comme présent à un stream dès qu'il apparaît dans la liste des
-      présents ou qu'il écrit un message. 0 dans le premier champ désactive le bonus.
-    </p>
-
-    <label class="field">
-      Comptes exclus (un pseudo par ligne) :
-      <textarea id="points-excluded" rows="4" class="auto-textarea"></textarea>
-    </label>
-    <p class="hint">Le streamer et le bot ne gagnent jamais de points.</p>
-
-    <label class="field">
-      Message quand le solde est insuffisant :
-      <textarea id="points-insufficient" rows="2" maxlength="500" class="auto-textarea"></textarea>
-    </label>
-    <p class="hint">
-      Champs : <code>[@pseudo]</code>, <code>[cout]</code>, <code>[solde]</code>,
-      <code>[points]</code> (le nom des points).
-    </p>
-
-    <button id="points-save">Enregistrer les réglages</button>
     <p id="points-status" class="hint"></p>
   </div>
 
@@ -73,43 +32,115 @@
 
   <div id="points-commands-list"></div>
 
-  <div class="card ev-card">
-    <div class="card-head">
-      <div>
-        <h2>Ajouter une commande payante</h2>
-        <p class="hint">Une commande que les viewers paient avec leurs points.</p>
+  <!-- Nouvelle commande payante : fenêtre ouverte par le bouton de la liste -->
+  <div id="new-paid-modal" class="modal-backdrop" data-panel hidden>
+    <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="new-paid-title">
+      <div class="card-head">
+        <div>
+          <h2 id="new-paid-title">Nouvelle commande payante</h2>
+          <p class="hint">Une commande que les viewers paient avec leurs points.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+      </div>
+      <div class="detail-grid three">
+        <label class="lab">
+          <span>Nom (sans le !)</span>
+          <input id="pcmd-name" placeholder="exemple" maxlength="25" />
+        </label>
+        <label class="lab">
+          <span>Coût (points)</span>
+          <input type="number" id="pcmd-cost" min="1" max="1000000" />
+        </label>
+        <div class="lab">
+          <span>Accessible à</span>
+          <select id="pcmd-level" class="dd-select">
+            <option value="everyone">Tout le monde</option>
+            <option value="moderator">Modérateurs</option>
+            <option value="streamer">Streamer seulement</option>
+          </select>
+        </div>
+      </div>
+      <label class="lab">
+        <span>Réponse du bot</span>
+        <textarea
+          id="pcmd-response"
+          class="auto-textarea"
+          rows="2"
+          maxlength="500"
+          placeholder="Par exemple : [@pseudo] voici ta récompense !"
+        ></textarea>
+      </label>
+      <div class="card-foot">
+        <button id="pcmd-add">Créer la commande</button>
+        <span id="pcmd-modal-status" class="hint"></span>
       </div>
     </div>
-    <div class="detail-grid three">
-      <label class="lab">
-        <span>Nom (sans le !)</span>
-        <input id="pcmd-name" placeholder="exemple" maxlength="25" />
-      </label>
-      <label class="lab">
-        <span>Coût (points)</span>
-        <input type="number" id="pcmd-cost" min="1" max="1000000" />
-      </label>
-      <div class="lab">
-        <span>Accessible à</span>
-        <select id="pcmd-level" class="dd-select">
-          <option value="everyone">Tout le monde</option>
-          <option value="moderator">Modérateurs</option>
-          <option value="streamer">Streamer seulement</option>
-        </select>
+  </div>
+  
+  <!-- Réglages des points de chaîne : fenêtre ouverte par l'engrenage (déplacée dans <body> au démarrage) -->
+  <div id="points-modal" class="modal-backdrop" data-panel hidden>
+    <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="points-modal-title">
+      <div class="card-head">
+        <div><h2 id="points-modal-title">Réglages des points de chaîne</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
       </div>
-    </div>
-    <label class="lab">
-      <span>Réponse du bot</span>
-      <textarea
-        id="pcmd-response"
-        class="auto-textarea"
-        rows="2"
-        maxlength="500"
-        placeholder="Par exemple : [@pseudo] voici ta récompense !"
-      ></textarea>
-    </label>
-    <div class="card-foot">
-      <button id="pcmd-add">Ajouter la commande</button>
+
+      <div class="group-title">Distribution</div>
+      <div class="detail-grid three">
+        <label class="lab">
+          <span>Nom des points</span>
+          <input id="points-name" maxlength="30" />
+        </label>
+        <label class="lab">
+          <span>Toutes les (minutes)</span>
+          <input type="number" id="points-interval" min="1" max="60" />
+        </label>
+        <label class="lab">
+          <span>Points donnés</span>
+          <input type="number" id="points-amount" min="1" max="10000" />
+        </label>
+      </div>
+
+      <div class="group-title">Bonus de série</div>
+      <div class="detail-grid three">
+        <label class="lab">
+          <span>Tous les (streams)</span>
+          <input type="number" id="points-streak-every" min="0" max="1000" />
+        </label>
+        <label class="lab">
+          <span>Points du bonus</span>
+          <input type="number" id="points-streak-bonus" min="0" max="100000" />
+        </label>
+        <label class="lab">
+          <span>Écart entre deux directs (min)</span>
+          <input type="number" id="points-stream-gap" min="1" max="1440" />
+        </label>
+      </div>
+      <p class="hint">
+        0 dans « Tous les » désactive le bonus. Deux directs plus proches que l'écart comptent pour
+        un seul stream.
+      </p>
+
+      <div class="group-title">Comptes exclus</div>
+      <label class="lab">
+        <span>Un pseudo par ligne</span>
+        <textarea id="points-excluded" rows="3" class="auto-textarea"></textarea>
+        <small class="hint">Le streamer et le bot ne gagnent jamais de points.</small>
+      </label>
+
+      <div class="group-title">Solde insuffisant</div>
+      <label class="lab">
+        <span>Message</span>
+        <textarea id="points-insufficient" rows="2" maxlength="500" class="auto-textarea"></textarea>
+        <small class="hint">
+          Champs : <code>[@pseudo]</code>, <code>[cout]</code>, <code>[solde]</code>, <code>[points]</code>
+        </small>
+      </label>
+
+      <div class="card-foot">
+        <button id="points-save">Enregistrer</button>
+        <span id="points-modal-status" class="hint"></span>
+      </div>
     </div>
   </div>
 </section>

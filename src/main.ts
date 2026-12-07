@@ -17,7 +17,7 @@ import evenements from "./views/evenements.html?raw";
 import bets from "./views/bets.html?raw";
 import moderation from "./views/moderation.html?raw";
 import settings from "./views/parametres.html?raw";
-import { confirmDialog, flashSaved, initModalPanels, initSubTabs, initSwitchAnimation, makeDropdown, upgradeSelects } from "./ui";
+import { closePanel, confirmDialog, flashSaved, initModalPanels, initSubTabs, initSwitchAnimation, makeDropdown, upgradeSelects } from "./ui";
 import { fillOverlayEditor, initOverlayEditor, type OverlaySettings } from "./overlayEditor";
 
 type Role = "streamer" | "bot";
@@ -556,7 +556,7 @@ function foldRow(row: HTMLElement, head: HTMLElement, body: HTMLElement, getKey:
 
 // Commande choisie et filtre actif dans chaque liste (par identifiant de liste).
 const SELECTED_COMMAND: Record<string, string> = {};
-const COMMAND_FILTER: Record<string, "all" | "active"> = {};
+const COMMAND_FILTER: Record<string, "all" | "active" | "mod"> = {};
 
 // Un réglage : son nom au-dessus, son champ en dessous.
 // `asLabel` à false pour les menus déroulants (un <label> relancerait le menu au clic).
@@ -583,6 +583,8 @@ function mountCommands(
   commands: BotCommand[],
   statusSelector: string,
   withCost: boolean,
+  // showMod : filtre « Modération » + titres de groupes ; newModal : id de la fenêtre « Nouvelle commande ».
+  opts: { showMod?: boolean; newModal?: string } = {},
 ) {
   const status = $(statusSelector);
   const key = listEl.id;
@@ -635,10 +637,12 @@ function mountCommands(
     const filter = COMMAND_FILTER[key] ?? "all";
 
     pills.replaceChildren();
-    for (const [value, label] of [
+    const filters: [typeof filter, string][] = [
       ["all", "Toutes"],
       ["active", "Actives"],
-    ] as const) {
+    ];
+    if (opts.showMod) filters.push(["mod", "Modération"]);
+    for (const [value, label] of filters) {
       const pill = document.createElement("button");
       pill.type = "button";
       pill.className = value === filter ? "pill flat on" : "pill flat";
@@ -649,9 +653,35 @@ function mountCommands(
       });
       pills.append(pill);
     }
+    if (opts.newModal) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "pills-new";
+      add.textContent = "Nouvelle commande";
+      add.dataset.opens = opts.newModal; // ouvre la fenêtre (voir initModalPanels)
+      pills.append(add);
+    }
 
     items.replaceChildren();
-    for (const cmd of list.filter((c) => filter === "all" || c.enabled)) {
+    const isMod = (c: BotCommand) => commandTab(c) === "moderation";
+    let shown = list.filter(
+      (c) => filter === "all" || (filter === "active" ? c.enabled : isMod(c)),
+    );
+    // Avec le filtre Modération disponible, les commandes sont rangées en deux groupes.
+    const grouped = !!opts.showMod && filter !== "mod";
+    if (grouped) shown = [...shown.filter((c) => !isMod(c)), ...shown.filter(isMod)];
+    let lastGroup = "";
+    for (const cmd of shown) {
+      if (grouped) {
+        const group = isMod(cmd) ? "Modération" : "Commandes";
+        if (group !== lastGroup) {
+          const head = document.createElement("div");
+          head.className = "gh";
+          head.textContent = group;
+          items.append(head);
+          lastGroup = group;
+        }
+      }
       const wrap = document.createElement("div");
       wrap.className = "lwrap" + (cmd.name === selected ? " on" : "") + (cmd.enabled ? "" : " off");
 
@@ -860,7 +890,13 @@ async function loadCommands() {
   $("#counter-value").textContent = String(config.counter);
 
   const list = $("#commands-list");
-  mountCommands(list, config.commands.filter((c) => commandTab(c) === "commands"), "#commands-status", false);
+  mountCommands(
+    list,
+    config.commands.filter((c) => commandTab(c) === "commands" || commandTab(c) === "moderation"),
+    "#commands-status",
+    false,
+    { showMod: true, newModal: "new-command-modal" },
+  );
 }
 
 async function loadModerationCommands() {
@@ -872,7 +908,13 @@ async function loadModerationCommands() {
 async function loadPointsCommands() {
   const config = await invoke<BotConfig>("bot_get_state");
   const list = $("#points-commands-list");
-  mountCommands(list, config.commands.filter((c) => commandTab(c) === "points"), "#points-commands-status", true);
+  mountCommands(
+    list,
+    config.commands.filter((c) => commandTab(c) === "points"),
+    "#points-commands-status",
+    true,
+    { newModal: "new-paid-modal" },
+  );
 }
 
 async function refreshCommandLists() {
@@ -882,7 +924,10 @@ async function refreshCommandLists() {
 }
 
 async function createPaidCommand() {
-  const status = $("#points-commands-status");
+  const say = (text: string) => {
+    $("#points-commands-status").textContent = text;
+    $("#pcmd-modal-status").textContent = text;
+  };
   const name = $<HTMLInputElement>("#pcmd-name");
   const response = $<HTMLTextAreaElement>("#pcmd-response");
   const level = $<HTMLSelectElement>("#pcmd-level");
@@ -890,8 +935,7 @@ async function createPaidCommand() {
 
   const costValue = Number(cost.value) || 0;
   if (costValue < 1) {
-    status.textContent =
-      "Indique un coût d'au moins 1 point (sinon crée la commande dans l'onglet Commandes).";
+    say("Indique un coût d'au moins 1 point (sinon crée la commande dans l'onglet Commandes).");
     return;
   }
 
@@ -913,15 +957,20 @@ async function createPaidCommand() {
     name.value = "";
     response.value = "";
     cost.value = "";
-    status.textContent = "Commande ajoutée";
+    say("");
+    closePanel("new-paid-modal");
+    $("#points-commands-status").textContent = "Commande ajoutée";
     await refreshCommandLists();
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    say(`Erreur : ${e}`);
   }
 }
 
 async function createCommand() {
-  const status = $("#commands-status");
+  const say = (text: string) => {
+    $("#commands-status").textContent = text;
+    $("#new-modal-status").textContent = text;
+  };
   const name = $<HTMLInputElement>("#new-name");
   const response = $<HTMLTextAreaElement>("#new-response");
   const level = $<HTMLSelectElement>("#new-level");
@@ -943,10 +992,12 @@ async function createCommand() {
     await invoke("bot_create_command", { command });
     name.value = "";
     response.value = "";
-    status.textContent = "Commande ajoutée";
+    say("");
+    closePanel("new-command-modal");
+    $("#commands-status").textContent = "Commande ajoutée";
     await loadCommands();
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    say(`Erreur : ${e}`);
   }
 }
 
@@ -1167,15 +1218,33 @@ function collectPointsSettings(): PointsSettings {
   };
 }
 
+// Le message d'état s'affiche dans la carte et dans la fenêtre des réglages.
+function setPointsStatus(text: string) {
+  $("#points-status").textContent = text;
+  $("#points-modal-status").textContent = text;
+}
+
+// Les trois lignes de résumé de la carte « Points de chaîne ».
+function updatePointsSummary(p: PointsSettings) {
+  const name = p.name.trim() || "points";
+  $("#points-sum-main").textContent = `${p.amount} ${name} toutes les ${p.interval_min} min`;
+  $("#points-sum-bonus").textContent =
+    p.streak_every > 0
+      ? `${p.streak_bonus} ${name} tous les ${p.streak_every} streams d'affilée`
+      : "désactivé";
+  const n = p.excluded.length;
+  $("#points-sum-excluded").textContent = n === 0 ? "aucun" : n === 1 ? "1 compte" : `${n} comptes`;
+}
+
 async function savePointsSettings() {
-  const status = $("#points-status");
   try {
     const settings = collectPointsSettings();
     await invoke("bot_points_set_settings", { settings });
     pointsName = settings.name.trim();
-    status.textContent = "Réglages enregistrés";
+    updatePointsSummary(settings);
+    setPointsStatus("Réglages enregistrés");
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    setPointsStatus(`Erreur : ${e}`);
   }
 }
 
@@ -1233,6 +1302,8 @@ async function loadPoints() {
   $<HTMLInputElement>("#points-stream-gap").value = String(p.stream_gap_min);
   $<HTMLTextAreaElement>("#points-insufficient").value = p.insufficient_message;
   $<HTMLTextAreaElement>("#points-excluded").value = p.excluded.join("\n");
+  $<HTMLTextAreaElement>("#points-excluded").value = p.excluded.join("\n");
+  updatePointsSummary(p);
   await loadPointsCommands();
 }
 

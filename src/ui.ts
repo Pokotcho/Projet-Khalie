@@ -309,3 +309,12 @@ export function initModalPanels(root: ParentNode = document) {
     if (open) close(open);
   });
 }
+
+// Ferme une fenêtre `[data-panel]` par son id (ex. après avoir créé une commande).
+export function closePanel(id: string) {
+  const panel = document.getElementById(id);
+  if (panel) {
+    panel.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+}

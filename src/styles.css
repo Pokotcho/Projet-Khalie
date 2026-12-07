@@ -1609,3 +1609,34 @@ ul.domain-list li.domain-item {
   width: min(600px, 100%);
   margin: auto;
 }
+
+/* --- Résumé d'une carte de réglages (Points de chaîne) --- */
+.sum-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sum-line small.hint {
+  display: inline;
+  margin: 0 0 0 6px;
+}
+
+/* --- Liste de commandes : pastilles de filtre + bouton « Nouvelle commande » sur la même ligne --- */
+.pills {
+  align-items: center;
+}
+
+.pills-new {
+  margin-left: auto;
+}
+
+/* Titre de groupe dans la liste (Commandes / Modération) */
+.gh {
+  padding: 12px 18px 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mu);
+}
