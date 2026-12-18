@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import "@fontsource/sora/400.css";
@@ -17,7 +18,7 @@ import evenements from "./views/evenements.html?raw";
 import bets from "./views/bets.html?raw";
 import moderation from "./views/moderation.html?raw";
 import settings from "./views/parametres.html?raw";
-import { closePanel, confirmDialog, flashSaved, initModalPanels, initSubTabs, initSwitchAnimation, makeDropdown, upgradeSelects } from "./ui";
+import { closePanel, confirmDialog, flashSaved, initInfoPopovers, initModalPanels, initSubTabs, initSwitchAnimation, makeDropdown, upgradeSelects } from "./ui";
 import { fillOverlayEditor, initOverlayEditor, type OverlaySettings } from "./overlayEditor";
 
 type Role = "streamer" | "bot";
@@ -319,7 +320,7 @@ type Theme = "light" | "dark";
 function currentTheme(): Theme {
   const saved = localStorage.getItem("theme");
   if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "dark"; // le thème sombre est le thème par défaut
 }
 
 function applyTheme(theme: Theme) {
@@ -1024,126 +1025,256 @@ function collectAutoSettings(): AutoSettings {
   };
 }
 
+function setAutoStatus(text: string) {
+  $("#auto-status").textContent = text;
+}
+
 async function saveAutoSettings() {
-  const status = $("#auto-status");
+  const say = (text: string) => {
+    setAutoStatus(text);
+    $("#auto-settings-status").textContent = text;
+  };
   try {
     await invoke("bot_auto_set_settings", { settings: collectAutoSettings() });
-    status.textContent = "Réglages enregistrés";
+    say("Réglages enregistrés");
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    say(`Erreur : ${e}`);
   }
 }
 
-function buildAutoRow(msg: AutoMessage): HTMLElement {
+// Message choisi et filtre actif dans la liste des messages automatiques.
+let selectedAuto = 0;
+let autoFilter: "all" | "active" = "all";
+
+// La liste à gauche, le message choisi à droite (comme l'écran des commandes).
+function mountAutoMessages(listEl: HTMLElement, messages: AutoMessage[]) {
   const status = $("#auto-status");
+  const list: AutoMessage[] = messages.map((x) => ({ ...x })); // dernier état enregistré
+  const find = (id: number) => list.find((x) => x.id === id);
+  if (!find(selectedAuto)) selectedAuto = list[0]?.id ?? 0;
+  let detailEnabled: HTMLInputElement | null = null;
 
-  const row = document.createElement("div");
-  row.className = msg.enabled ? "cmd" : "cmd disabled";
+  const manager = document.createElement("div");
+  manager.className = "cmd-manager";
+  const listCard = document.createElement("section");
+  listCard.className = "card cmd-listcard";
+  const pills = document.createElement("div");
+  pills.className = "pills";
+  const items = document.createElement("div");
+  items.className = "cmd-items";
+  listCard.append(pills, items);
+  const detail = document.createElement("aside");
+  detail.className = "card cmd-detail";
+  manager.append(listCard, detail);
+  listEl.replaceChildren(manager);
 
-  const head = document.createElement("div");
-  head.className = "cmd-head";
-
-  const enabled = document.createElement("input");
-  enabled.type = "checkbox";
-  enabled.checked = msg.enabled;
-  enabled.title = "Activer / désactiver ce message";
-
-  const label = document.createElement("strong");
-  label.className = "cmd-label";
-  label.textContent = msg.name;
-
-  const everyTag = document.createElement("span");
-  everyTag.className = "cmd-tag";
-  everyTag.textContent = `toutes les ${msg.interval_min} min`;
-
-  const preview = document.createElement("span");
-  preview.className = "cmd-preview";
-  preview.textContent = msg.text;
-
-  const nameInput = document.createElement("input");
-  nameInput.className = "name-input";
-  nameInput.value = msg.name;
-  nameInput.maxLength = 40;
-  nameInput.title = "Nom du message (pour te repérer)";
-
-  const del = document.createElement("button");
-  del.className = "btn-small";
-  del.textContent = "Supprimer";
-  del.addEventListener("click", async () => {
-    try {
-      await invoke("bot_auto_delete", { id: msg.id });
-      OPEN_ROWS.delete(`auto:${msg.id}`);
-      status.textContent = `« ${msg.name} » supprimé`;
-      await loadAuto();
-    } catch (e) {
-      status.textContent = `Erreur : ${e}`;
-    }
-  });
-
-  head.append(enabled, label, everyTag, preview, del);
-
-  const text = document.createElement("textarea");
-  text.className = "auto-textarea";
-  text.value = msg.text;
-  text.rows = 2;
-  text.maxLength = 500;
-
-  const interval = document.createElement("input");
-  interval.type = "number";
-  interval.min = "5";
-  interval.max = "1440";
-  interval.value = String(msg.interval_min);
-
-  const replyAs = makeSelect(
-    [
-      ["bot", "Bot"],
-      ["streamer", "Streamer"],
-    ],
-    msg.reply_as,
-  );
-
-  const options = document.createElement("div");
-  options.className = "field-row";
-  options.append(labelled("Toutes les (minutes)", interval), labelled("Compte qui écrit", replyAs));
-
-  const saveBtn = document.createElement("button");
-  saveBtn.textContent = "Enregistrer";
-
-  const save = async () => {
-    const updated: AutoMessage = {
-      ...msg,
-      name: nameInput.value,
-      enabled: enabled.checked,
-      text: text.value,
-      interval_min: Number(interval.value) || 0,
-      reply_as: replyAs.value as Role,
-    };
+  const persist = async (updated: AutoMessage): Promise<boolean> => {
     try {
       await invoke("bot_auto_update", { message: updated });
-      label.textContent = updated.name;
-      everyTag.textContent = `toutes les ${updated.interval_min} min`;
-      preview.textContent = updated.text;
-      row.classList.toggle("disabled", !enabled.checked);
-      status.textContent = `« ${updated.name} » enregistré`;
+      const at = list.findIndex((x) => x.id === updated.id);
+      if (at >= 0) list[at] = updated;
+      setAutoStatus(`« ${updated.name} » enregistré`);
+      return true;
     } catch (e) {
-      status.textContent = `Erreur : ${e}`;
+      setAutoStatus(`Erreur : ${e}`);
+      return false;
     }
   };
 
-  // La case à cocher agit tout de suite ; le reste s'enregistre avec le bouton.
-  enabled.addEventListener("change", save);
-  saveBtn.addEventListener("click", save);
+  // --- La liste ---
+  const renderList = () => {
+    pills.replaceChildren();
+    const filters: ["all" | "active", string][] = [
+      ["all", "Tous"],
+      ["active", "Actifs"],
+    ];
+    for (const [value, label] of filters) {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = value === autoFilter ? "pill flat on" : "pill flat";
+      pill.textContent = label;
+      pill.addEventListener("click", () => {
+        autoFilter = value;
+        renderList();
+      });
+      pills.append(pill);
+    }
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "pills-new";
+    add.textContent = "Nouveau message";
+    add.dataset.opens = "new-auto-modal"; // ouvre la fenêtre (voir initModalPanels)
+    pills.append(add);
 
-  const body = document.createElement("div");
-  body.className = "cmd-body";
-  const nameRow = document.createElement("div");
-  nameRow.className = "field-row";
-  nameRow.append(labelled("Nom", nameInput));
-  body.append(nameRow, text, options, saveBtn);
+    items.replaceChildren();
+    for (const msg of list.filter((x) => autoFilter === "all" || x.enabled)) {
+      const wrap = document.createElement("div");
+      wrap.className = "lwrap" + (msg.id === selectedAuto ? " on" : "") + (msg.enabled ? "" : " off");
 
-  row.append(head, body);
-  foldRow(row, head, body, () => `auto:${msg.id}`);
-  return row;
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "lrow flat";
+      const name = document.createElement("strong");
+      name.textContent = msg.name;
+      const preview = document.createElement("span");
+      preview.className = "lrow-desc";
+      preview.textContent = msg.text;
+      const every = document.createElement("span");
+      every.className = "cmd-tag";
+      every.textContent = `${msg.interval_min} min`;
+      pick.append(name, preview, every);
+      pick.addEventListener("click", () => {
+        selectedAuto = msg.id;
+        renderList();
+        renderDetail();
+      });
+
+      // L'interrupteur agit tout de suite.
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = msg.enabled;
+      box.title = "Activer / désactiver ce message";
+      box.setAttribute("aria-label", `Activer ${msg.name}`);
+      box.addEventListener("change", async () => {
+        const wanted = box.checked;
+        const ok = await persist({ ...msg, enabled: wanted });
+        if (!ok) {
+          box.checked = !wanted;
+          return;
+        }
+        if (detailEnabled && msg.id === selectedAuto) detailEnabled.checked = wanted;
+        renderList();
+      });
+
+      wrap.append(pick, box);
+      items.append(wrap);
+    }
+    if (!items.hasChildNodes()) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Aucun message.";
+      items.append(empty);
+    }
+  };
+
+  // --- Le message choisi ---
+  const renderDetail = () => {
+    detail.replaceChildren();
+    detailEnabled = null;
+    const msg = find(selectedAuto);
+    if (!msg) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Choisis un message dans la liste.";
+      detail.append(empty);
+      return;
+    }
+
+    const title = document.createElement("h2");
+    title.className = "detail-title";
+    title.textContent = msg.name;
+
+    const activeRow = document.createElement("label");
+    activeRow.className = "switch-row";
+    const enabled = document.createElement("input");
+    enabled.type = "checkbox";
+    enabled.checked = msg.enabled;
+    detailEnabled = enabled;
+    activeRow.append("Message actif", enabled);
+    enabled.addEventListener("change", async () => {
+      const wanted = enabled.checked;
+      const ok = await persist({ ...msg, enabled: wanted });
+      if (!ok) {
+        enabled.checked = !wanted;
+        return;
+      }
+      renderList();
+    });
+
+    const nameInput = document.createElement("input");
+    nameInput.className = "name-input";
+    nameInput.value = msg.name;
+    nameInput.maxLength = 40;
+
+    const text = document.createElement("textarea");
+    text.value = msg.text;
+    text.rows = 2;
+    text.maxLength = 500;
+
+    const interval = numberInput(msg.interval_min, 1440);
+    interval.min = "5";
+    const replyAs = makeDropdown(
+      [
+        ["bot", "Bot"],
+        ["streamer", "Streamer"],
+      ],
+      msg.reply_as,
+    );
+
+    const grid = document.createElement("div");
+    grid.className = "detail-grid";
+    grid.append(
+      block("Toutes les (minutes)", interval),
+      block("Compte qui écrit", replyAs, false),
+    );
+
+    detail.append(
+      title,
+      activeRow,
+      block("Nom", nameInput),
+      block("Message", text),
+      grid,
+    );
+
+    const actions = document.createElement("div");
+    actions.className = "detail-actions";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.textContent = "Enregistrer";
+    saveBtn.addEventListener("click", async () => {
+      const base = find(selectedAuto);
+      if (!base) return;
+      const updated: AutoMessage = {
+        ...base,
+        name: nameInput.value,
+        enabled: enabled.checked,
+        text: text.value,
+        interval_min: Number(interval.value) || 0,
+        reply_as: replyAs.value as Role,
+      };
+      if (await persist(updated)) {
+        title.textContent = updated.name;
+        flashSaved(saveBtn);
+        renderList();
+      }
+    });
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "secondary";
+    del.textContent = "Supprimer";
+    del.addEventListener("click", async () => {
+      const sure = await confirmDialog({
+        title: `Supprimer « ${msg.name} » ?`,
+        message: "Ce message automatique sera supprimé définitivement.",
+        confirmLabel: "Supprimer",
+      });
+      if (!sure) return;
+      try {
+        await invoke("bot_auto_delete", { id: msg.id });
+        setAutoStatus(`« ${msg.name} » supprimé`);
+        selectedAuto = 0;
+        await loadAuto();
+      } catch (e) {
+        status.textContent = `Erreur : ${e}`;
+      }
+    });
+    actions.append(saveBtn, del);
+    detail.append(actions);
+  };
+
+  renderList();
+  renderDetail();
 }
 
 async function loadAuto() {
@@ -1156,18 +1287,17 @@ async function loadAuto() {
   const live = await invoke<boolean>("bot_get_live");
   $("#live-state").textContent = live ? "en direct" : "hors ligne";
 
-  const list = $("#auto-list");
-  list.replaceChildren();
-  for (const msg of config.auto_messages) {
-    list.appendChild(buildAutoRow(msg));
-  }
+  mountAutoMessages($("#auto-list"), config.auto_messages);
 }
 
 async function createAuto() {
-  const status = $("#auto-status");
   const name = $<HTMLInputElement>("#auto-new-name");
   const text = $<HTMLTextAreaElement>("#auto-new-text");
   const interval = $<HTMLInputElement>("#auto-new-interval");
+  const say = (t: string) => {
+    setAutoStatus(t);
+    $("#auto-new-status").textContent = t;
+  };
 
   const message: AutoMessage = {
     id: 0,
@@ -1182,10 +1312,12 @@ async function createAuto() {
     await invoke("bot_auto_create", { message });
     name.value = "";
     text.value = "";
-    status.textContent = "Message ajouté";
+    say("");
+    closePanel("new-auto-modal");
+    setAutoStatus("Message ajouté");
     await loadAuto();
   } catch (e) {
-    status.textContent = `Erreur : ${e}`;
+    say(`Erreur : ${e}`);
   }
 }
 
@@ -1777,6 +1909,62 @@ async function createBet() {
 window.addEventListener("DOMContentLoaded", async () => {
     // Interrupteurs animés
     initSwitchAnimation();
+  // Barre de titre personnalisée : boutons réduire / agrandir / fermer
+  const appWindow = getCurrentWindow();
+  $("#tb-min").addEventListener("click", () => void appWindow.minimize());
+  $("#tb-max").addEventListener("click", () => void appWindow.toggleMaximize());
+  $("#tb-close").addEventListener("click", () => void appWindow.close());
+
+  // Barre de défilement : visible seulement pendant le défilement (voir styles.css)
+  const scrollTimers = new WeakMap<Element, number>();
+  window.addEventListener(
+    "scroll",
+    (e) => {
+      const el = e.target instanceof Element ? e.target : document.documentElement;
+      el.classList.add("scrolling");
+      window.clearTimeout(scrollTimers.get(el));
+      scrollTimers.set(
+        el,
+        window.setTimeout(() => el.classList.remove("scrolling"), 900),
+      );
+    },
+    true,
+  );
+
+  // Effet élastique quand on défile trop fort en haut ou en bas de la page
+  const appEl = $("#app");
+  let bounceY = 0;
+  let bounceTimer: number | undefined;
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      const target = e.target as Element;
+      if (e.ctrlKey || document.body.classList.contains("modal-open")) return;
+      if (target.closest(".dd-menu, textarea, .chat-log, .table-wrap")) return;
+      const root = $("#scroller");
+      const atTop = root.scrollTop <= 0;
+      const atBottom = root.scrollTop + root.clientHeight >= root.scrollHeight - 1;
+      if (!((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom))) return;
+      const push = Math.min(Math.abs(e.deltaY), 120) * 0.12;
+      bounceY = Math.max(-28, Math.min(28, bounceY - Math.sign(e.deltaY) * push));
+      appEl.style.transition = "none";
+      appEl.style.transform = `translateY(${bounceY}px)`;
+      window.clearTimeout(bounceTimer);
+      bounceTimer = window.setTimeout(() => {
+        bounceY = 0;
+        appEl.style.transition = "transform 450ms cubic-bezier(0.22, 1.6, 0.36, 1)";
+        appEl.style.transform = "translateY(0)";
+      }, 90);
+    },
+    { passive: true },
+  );
+  appEl.addEventListener("transitionend", (e) => {
+    if (e.target === appEl && e.propertyName === "transform" && bounceY === 0) {
+      appEl.style.transition = "";
+      appEl.style.transform = "";
+    }
+  });
+
     // Thème clair / sombre
     applyTheme(currentTheme());
     $("#theme-toggle").addEventListener("click", () => {
@@ -1803,6 +1991,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   initSubTabs($("#views"));
   initModalPanels($("#views"));
+  initInfoPopovers($("#views"));
   initOverlayEditor();
 
   // Boutons des cartes de connexion.
@@ -1839,7 +2028,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#new-add").addEventListener("click", createCommand);
 
   // Messages automatiques.
-  $("#auto-save-settings").addEventListener("click", saveAutoSettings);
+  for (const id of ["#auto-only-live", "#auto-min-lines", "#auto-min-gap"]) {
+    $(id).addEventListener("change", saveAutoSettings);
+  }
   $<HTMLInputElement>("#auto-enabled").addEventListener("change", saveAutoSettings);
   $("#auto-new-add").addEventListener("click", createAuto);
 

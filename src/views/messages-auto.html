@@ -1,51 +1,86 @@
 <section id="auto-section" hidden>
-  <div class="card">
-    <h2>Messages automatiques</h2>
-    <label class="switch-row">
-      <input type="checkbox" id="auto-enabled" />
-      <strong>Messages automatiques actifs</strong>
-    </label>
-    <p class="hint">Stream : <strong id="live-state">hors ligne</strong></p>
-    <div class="field-row">
-      <label class="field">
-        <input type="checkbox" id="auto-only-live" />
-        Seulement quand le stream est en direct
-      </label>
-      <label class="field">
-        Messages dans le chat depuis le dernier message auto :
-        <input type="number" id="auto-min-lines" min="0" max="100" />
-      </label>
-      <label class="field">
-        Écart minimal entre deux messages (min) :
-        <input type="number" id="auto-min-gap" min="0" max="60" />
-      </label>
+  <div class="card ev-card">
+    <div class="card-head">
+      <div>
+        <h2>Messages automatiques</h2>
+        <p class="hint">Stream : <strong id="live-state">hors ligne</strong></p>
+      </div>
+      <div class="head-tools">
+        <label class="switch-row" title="Messages automatiques actifs">
+          <span>Actifs</span>
+          <input type="checkbox" id="auto-enabled" />
+        </label>
+        <button type="button" class="icon-btn" data-opens="auto-settings-modal" aria-label="Conditions d'envoi" title="Conditions d'envoi">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        </button>
+      </div>
     </div>
-    <button id="auto-save-settings">Enregistrer les réglages</button>
     <p id="auto-status" class="hint"></p>
-    <p class="hint">Champ utilisable dans les textes : <code>[compteur]</code>.</p>
   </div>
 
   <div id="auto-list"></div>
 
-  <div class="card">
-    <h2>Ajouter un message automatique</h2>
-    <div class="field-row">
-      <label class="field">
-        Nom :
-        <input id="auto-new-name" placeholder="Rappel Discord" maxlength="40" />
+  <!-- Conditions d'envoi : fenêtre ouverte par l'engrenage (déplacée dans <body> au démarrage) -->
+  <div id="auto-settings-modal" class="modal-backdrop" data-panel hidden>
+    <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="auto-settings-title">
+      <div class="card-head">
+        <div><h2 id="auto-settings-title">Conditions d'envoi</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+      </div>
+      <label class="switch-row opt-row">
+        <input type="checkbox" id="auto-only-live" />
+        <span>Seulement quand le stream est en direct</span>
       </label>
-      <label class="field">
-        Toutes les (minutes) :
-        <input type="number" id="auto-new-interval" min="5" max="1440" value="30" />
-      </label>
+      <div class="detail-grid">
+        <label class="lab">
+          <span>Messages dans le chat depuis le dernier</span>
+          <input type="number" id="auto-min-lines" min="0" max="100" />
+        </label>
+        <label class="lab">
+          <span>Écart minimal entre deux messages (min)</span>
+          <input type="number" id="auto-min-gap" min="0" max="60" />
+        </label>
+      </div>
+      <div class="card-foot">
+        <span id="auto-settings-status" class="hint"></span>
+      </div>
     </div>
-    <textarea
-      id="auto-new-text"
-      rows="2"
-      maxlength="500"
-      placeholder="Texte envoyé dans le chat"
-      class="auto-textarea"
-    ></textarea>
-    <button id="auto-new-add">Ajouter le message</button>
+  </div>
+
+  <!-- Nouveau message : fenêtre ouverte par le bouton de la liste -->
+  <div id="new-auto-modal" class="modal-backdrop" data-panel hidden>
+    <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="new-auto-title">
+      <div class="card-head">
+        <div>
+          <h2 id="new-auto-title">Nouveau message automatique</h2>
+          <p class="hint">Champ utilisable dans le texte : <code>[compteur]</code>.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+      </div>
+      <div class="detail-grid">
+        <label class="lab">
+          <span>Nom</span>
+          <input id="auto-new-name" placeholder="Rappel Discord" maxlength="40" />
+        </label>
+        <label class="lab">
+          <span>Toutes les (minutes)</span>
+          <input type="number" id="auto-new-interval" min="5" max="1440" value="30" />
+        </label>
+      </div>
+      <label class="lab">
+        <span>Message</span>
+        <textarea
+          id="auto-new-text"
+          class="auto-textarea"
+          rows="2"
+          maxlength="500"
+          placeholder="Texte envoyé dans le chat"
+        ></textarea>
+      </label>
+      <div class="card-foot">
+        <button id="auto-new-add">Créer le message</button>
+        <span id="auto-new-status" class="hint"></span>
+      </div>
+    </div>
   </div>
 </section>

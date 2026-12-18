@@ -1,14 +1,20 @@
 <section id="moderation-section" hidden>
 
-  <div class="card">
-    <h2>Commandes de modération</h2>
-    <p class="hint">
-      Les commandes réservées aux modérateurs : gestion du stream (!titre, !categorie, !so,
-      !clip, !reset), points (!give, !take), bets (!bet, !betfin, !betgagnant, !betannuler) et
-      liens (!permit @pseudo : autorise ce viewer à poster des liens pendant la durée réglée
-      ci-dessus). Elles n'apparaissent jamais dans !commandes. Clique sur une ligne pour régler
-      une commande.
-    </p>
+    <div class="card">
+    <div class="card-head">
+      <h2>Commandes de modération</h2>
+      <button type="button" class="info-btn" data-info="info-moderation" aria-label="Informations" title="Informations" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg>
+      </button>
+    </div>
+    <div id="info-moderation" class="info-pop" hidden>
+      <p class="hint">
+        Les commandes réservées aux modérateurs : gestion du stream (!titre, !categorie, !so,
+        !clip, !reset), points (!give, !take), bets (!bet, !betfin, !betgagnant, !betannuler) et
+        liens (!permit @pseudo : autorise ce viewer à poster des liens pendant la durée réglée dans
+        les paramètres). Elles n'apparaissent jamais dans !commandes.
+      </p>
+    </div>
     <p id="moderation-commands-status" class="hint"></p>
   </div>
 

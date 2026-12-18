@@ -13,9 +13,13 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "projet-khalie",
+        "title": "Projet Khalie",
         "width": 1280,
-        "height": 820
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 640,
+        "center": true,
+        "decorations": false
       }
     ],
     "security": {

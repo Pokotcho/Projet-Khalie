@@ -753,11 +753,9 @@ input[type="checkbox"].stretch:checked::after {
 }
 
 .dd-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
+  position: fixed; /* placé dans <body> par ui.ts, position calculée en JS */
+  z-index: 150; /* au-dessus des fenêtres ouvertes */
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -771,8 +769,6 @@ input[type="checkbox"].stretch:checked::after {
 }
 
 .dd-menu.up {
-  top: auto;
-  bottom: calc(100% + 6px);
   transform-origin: bottom center;
   animation-name: dd-up;
 }
@@ -1639,4 +1635,227 @@ ul.domain-list li.domain-item {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--mu);
+}
+
+/* --- Commandes : le panneau de modification suit le défilement de la liste --- */
+.cmd-detail {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+/* --- Barre de titre personnalisée --- */
+:root {
+  --tb: 40px; /* hauteur de la barre de titre */
+}
+
+body {
+  padding-top: var(--tb);
+}
+
+.app {
+  min-height: calc(100vh - var(--tb));
+}
+
+.titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200; /* au-dessus des fenêtres ouvertes : on peut toujours réduire ou fermer */
+  height: var(--tb);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 20px;
+  background: var(--bg);
+  user-select: none;
+}
+
+.tb-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mu);
+}
+
+.tb-actions {
+  display: flex;
+  height: 100%;
+}
+
+button.tb-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mu);
+  transform: none !important; /* pas d'effet de zoom sur ces boutons */
+}
+
+button.tb-btn:not(:disabled):hover {
+  background: var(--sf2);
+  color: var(--tx);
+}
+
+button.tb-btn.close:not(:disabled):hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.tb-btn svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+/* Le défilement se fait dans #scroller, sous la barre de titre : la barre de défilement s'arrête à l'entête */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  padding-top: 0;
+}
+
+#scroller {
+  position: fixed;
+  top: var(--tb);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable; /* la place reste réservée : pas de saut de mise en page */
+}
+
+.cmd-detail {
+  top: 20px;
+  max-height: calc(100vh - var(--tb) - 40px);
+}
+
+#tabs.tabs {
+  top: 20px;
+}
+
+/* --- Barre de défilement aux couleurs de l'application --- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: var(--thumb, transparent); /* invisible tant qu'on ne défile pas */
+  background-clip: padding-box;
+}
+
+/* La classe .scrolling est posée par main.ts sur l'élément qui défile */
+@property --thumb {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+#scroller,
+.chat-log,
+.table-wrap,
+.modal-backdrop,
+.cmd-detail {
+  transition: --thumb 0.25s ease; /* fondu à la disparition de la barre */
+}
+
+.scrolling {
+  --thumb: color-mix(in srgb, var(--mu) 45%, transparent);
+  transition-duration: 0s; /* apparition immédiate */
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ac);
+  background-clip: padding-box;
+}
+
+/* Interrupteur + engrenage côte à côte dans l'en-tête d'une carte */
+.head-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Pas de ligne vide quand il n'y a pas de message d'état */
+#auto-status:empty {
+  display: none;
+}
+
+/* --- Bulle d'information (petit « i ») --- */
+
+/* Le « i » : juste à droite du titre, sans fond, c'est le dessin lui-même qu'on clique. */
+.card-head:has(> .info-btn) {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+}
+
+button.info-btn {
+  flex: none;
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  padding: 2px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mu);
+}
+
+button.info-btn:not(:disabled):hover,
+button.info-btn[aria-expanded="true"] {
+  background: transparent;
+  color: var(--ac);
+}
+
+.info-pop {
+  position: fixed;
+  z-index: 150;
+  box-sizing: border-box;
+  width: min(540px, calc(100vw - 32px));
+  padding: 16px 20px;
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  background: var(--sf);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+  animation: dd-in 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.info-pop[hidden] {
+  display: none;
+}
+
+.info-pop .hint {
+  margin: 0 0 10px;
+  color: var(--tx);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.info-pop .hint:last-child {
+  margin-bottom: 0;
 }

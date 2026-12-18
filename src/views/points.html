@@ -2,8 +2,8 @@
     <div class="card ev-card">
     <div class="card-head">
       <div><h2>Points de chaîne</h2></div>
-      <button type="button" class="icon-btn" data-opens="points-modal" aria-label="Réglages des points de chaîne" title="Réglages des points de chaîne">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <button type="button" class="info-btn" data-opens="points-modal" aria-label="Réglages des points de chaîne" title="Réglages des points de chaîne">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
       </button>
     </div>
     <div class="sum-list">
@@ -15,18 +15,25 @@
   </div>
 
   <div class="card">
-    <h2>Commandes liées aux points</h2>
-    <p class="hint">
-      Champs utilisables dans les réponses : <code>[@pseudo]</code> (celui qui tape la
-      commande), <code>[cible]</code> (la personne visée par @pseudo, sinon celui qui tape
-      la commande), <code>[solde]</code>, <code>[points]</code> (le nom des points),
-      <code>[montant]</code> (!give et !take), <code>[serie]</code>,
-      <code>[meilleure_serie]</code> et <code>[streams]</code>.
-    </p>
-    <p class="hint">
-      Une commande avec un coût est rangée ici. Le streamer ne paie jamais, les
-      modérateurs paient comme les autres. Les commandes de modération (onglet Modération) ne peuvent pas avoir de coût.
-    </p>
+    <div class="card-head">
+      <h2>Commandes liées aux points</h2>
+      <button type="button" class="icon-btn" data-info="info-points" aria-label="Informations" title="Informations" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg>
+      </button>
+    </div>
+    <div id="info-points" class="info-pop" hidden>
+      <p class="hint">
+        Champs utilisables dans les réponses : <code>[@pseudo]</code> (celui qui tape la
+        commande), <code>[cible]</code> (la personne visée par @pseudo, sinon celui qui tape
+        la commande), <code>[solde]</code>, <code>[points]</code> (le nom des points),
+        <code>[montant]</code> (!give et !take), <code>[serie]</code>,
+        <code>[meilleure_serie]</code> et <code>[streams]</code>.
+      </p>
+      <p class="hint">
+        Une commande avec un coût est rangée ici. Le streamer ne paie jamais, les
+        modérateurs paient comme les autres. Les commandes de modération ne peuvent pas avoir de coût.
+      </p>
+    </div>
     <p id="points-commands-status" class="hint"></p>
   </div>
 

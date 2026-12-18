@@ -1,14 +1,21 @@
 <section id="commands-section" hidden>
-  <div class="card">
-    <h2>Commandes du bot</h2>
-    <p class="hint">
-      Champs utilisables dans les réponses : <code>[@pseudo]</code> mentionne le viewer qui
-      a tapé la commande, <code>[pseudo]</code> écrit son nom sans @,
-      <code>[compteur]</code> la valeur du compteur, <code>[commandes]</code> la liste des commandes accessibles à tous (!commandes et !commandesPoints), 
-      <code>[lien]</code> le lien du clip
-      (!clip), <code>[premier]</code> et <code>[dernier]</code> les dates de premier et de dernier follow
-      (!follow).
-    </p>
+    <div class="card">
+    <div class="card-head">
+      <h2>Commandes du bot</h2>
+      <button type="button" class="info-btn" data-info="info-commands" aria-label="Informations" title="Informations" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg>
+      </button>
+    </div>
+    <div id="info-commands" class="info-pop" hidden>
+      <p class="hint">
+        Champs utilisables dans les réponses : <code>[@pseudo]</code> mentionne le viewer qui
+        a tapé la commande, <code>[pseudo]</code> écrit son nom sans @,
+        <code>[compteur]</code> la valeur du compteur, <code>[commandes]</code> la liste des commandes
+        accessibles à tous (!commandes et !commandesPoints), <code>[lien]</code> le lien du clip
+        (!clip), <code>[premier]</code> et <code>[dernier]</code> les dates de premier et de dernier
+        follow (!follow).
+      </p>
+    </div>
     <p class="counter-row">
       Compteur : <strong id="counter-value">0</strong>
       <button id="counter-minus" class="btn-small">−1</button>

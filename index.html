@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,23 @@
   </head>
 
   <body>
+
+    <div id="titlebar" class="titlebar" data-tauri-drag-region>
+      <span class="tb-title" data-tauri-drag-region>Projet Khalie</span>
+      <div class="tb-actions">
+        <button id="tb-min" class="tb-btn" type="button" aria-label="Réduire">
+          <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
+        </button>
+        <button id="tb-max" class="tb-btn" type="button" aria-label="Agrandir">
+          <svg viewBox="0 0 10 10"><rect x="0.6" y="0.6" width="8.8" height="8.8" /></svg>
+        </button>
+        <button id="tb-close" class="tb-btn close" type="button" aria-label="Fermer">
+          <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="scroller">
     <p id="loading" class="hint loading">Vérification des connexions…</p>
 
     <div id="app" class="app" hidden>
@@ -22,6 +39,7 @@
 
       <!-- Le contenu vient des fichiers de src/views/ (insérés par main.ts au démarrage). -->
       <div id="views"></div>
+    </div>
     </div>
   </body>
 </html>

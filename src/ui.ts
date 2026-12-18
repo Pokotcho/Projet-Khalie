@@ -39,9 +39,20 @@ export function makeDropdown(
     button.classList.remove("open");
     document.removeEventListener("pointerdown", onOutside, true);
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("scroll", onMove, true);
+    window.removeEventListener("resize", onMove);
   };
   const onOutside = (e: Event) => {
-    if (!root.contains(e.target as Node)) close();
+    const t = e.target as Node;
+    if (!root.contains(t) && !menu?.contains(t)) close();
+  };
+  // Le menu est posé sur la page (pas dans la carte) : on le replace sous son bouton quand la page
+  // défile ou change de taille, et on le ferme seulement si le bouton sort de l'écran.
+  const onMove = (e: Event) => {
+    if (!menu || (e.target instanceof Node && menu.contains(e.target))) return;
+    const rect = button.getBoundingClientRect();
+    if (rect.bottom < 40 || rect.top > window.innerHeight) close();
+    else place();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -55,6 +66,18 @@ export function makeDropdown(
       const next = e.key === "ArrowDown" ? at + 1 : at - 1;
       items[(next + items.length) % items.length]?.focus();
     }
+  };
+
+  // Place le menu sous le bouton (ou au-dessus s'il n'y a pas assez de place en dessous).
+  const place = () => {
+    if (!menu) return;
+    const rect = button.getBoundingClientRect();
+    menu.style.left = `${rect.left}px`;
+    menu.style.width = `${rect.width}px`;
+    const h = menu.offsetHeight;
+    const up = rect.bottom + h + 12 > window.innerHeight && rect.top > h;
+    menu.classList.toggle("up", up);
+    menu.style.top = `${up ? rect.top - h - 6 : rect.bottom + 6}px`;
   };
 
   const open = () => {
@@ -77,17 +100,17 @@ export function makeDropdown(
       });
       menu.append(item);
     }
-    root.append(menu);
 
-    // Pas assez de place en dessous : le menu s'ouvre vers le haut.
-    const rect = button.getBoundingClientRect();
-    if (rect.bottom + menu.offsetHeight + 12 > window.innerHeight && rect.top > menu.offsetHeight) {
-      menu.classList.add("up");
-    }
+    // Le menu est placé dans <body> en position fixe : au premier plan, jamais coupé par une carte
+    // ni par une zone qui défile, et il ne change pas la mise en page.
+    document.body.append(menu);
+    place();
     button.setAttribute("aria-expanded", "true");
     button.classList.add("open");
     document.addEventListener("pointerdown", onOutside, true);
     document.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
   };
 
   button.addEventListener("click", () => (menu ? close() : open()));
@@ -317,4 +340,61 @@ export function closePanel(id: string) {
     panel.hidden = true;
     document.body.classList.remove("modal-open");
   }
+}
+
+// --- Bulles d'information (petit « i ») ---
+
+// Un bouton `[data-info="id"]` affiche ou masque la bulle `.info-pop` portant cet id.
+// Les bulles sont déplacées dans <body> : elles passent au premier plan et ne changent pas la mise en page.
+let infoReady = false;
+let openInfo: { pop: HTMLElement; btn: HTMLElement } | null = null;
+
+function closeInfo() {
+  if (!openInfo) return;
+  openInfo.pop.hidden = true;
+  openInfo.btn.setAttribute("aria-expanded", "false");
+  openInfo = null;
+}
+
+function placeInfo() {
+  if (!openInfo) return;
+  const { pop, btn } = openInfo;
+  const rect = btn.getBoundingClientRect();
+  // Bouton sorti de l'écran ou masqué (autre onglet) : on ferme.
+  if (btn.offsetParent === null || rect.bottom < 40 || rect.top > window.innerHeight) {
+    closeInfo();
+    return;
+  }
+  const width = pop.offsetWidth;
+  pop.style.left = `${Math.max(16, Math.min(rect.left - 8, window.innerWidth - width - 16))}px`;
+  pop.style.top = `${rect.bottom + 8}px`;
+}
+
+export function initInfoPopovers(root: ParentNode = document) {
+  for (const pop of root.querySelectorAll<HTMLElement>(".info-pop")) document.body.append(pop);
+  if (infoReady) return;
+  infoReady = true;
+
+  document.addEventListener("click", (e) => {
+    const target = e.target as Element;
+    const btn = target.closest<HTMLElement>("[data-info]");
+    if (btn) {
+      const pop = document.getElementById(btn.dataset.info ?? "");
+      const wasOpen = openInfo?.pop === pop;
+      closeInfo();
+      if (pop && !wasOpen) {
+        pop.hidden = false;
+        openInfo = { pop, btn };
+        btn.setAttribute("aria-expanded", "true");
+        placeInfo();
+      }
+      return;
+    }
+    if (openInfo && !openInfo.pop.contains(target)) closeInfo();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && openInfo) closeInfo();
+  });
+  window.addEventListener("scroll", placeInfo, true);
+  window.addEventListener("resize", placeInfo);
 }
