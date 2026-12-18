@@ -2,6 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { getVersion } from "@tauri-apps/api/app";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 
 import "@fontsource/sora/400.css";
 import "@fontsource/sora/600.css";
@@ -313,6 +316,43 @@ const TAB_TITLE: Record<Tab, string> = {
   settings: "Paramètres",
 };
 
+// --- Mises à jour de l'application ---
+let updateBusy = false;
+
+// Cherche une nouvelle version. `manual` : l'utilisateur a cliqué, on affiche le résultat dans Paramètres.
+// Au démarrage (manual = false), on reste silencieux s'il n'y a rien ou en cas d'erreur (pas de connexion...).
+async function checkForUpdate(manual: boolean) {
+  if (updateBusy) return;
+  updateBusy = true;
+  const say = (text: string) => {
+    if (manual) $("#update-status").textContent = text;
+  };
+  try {
+    say("Recherche en cours...");
+    const update = await check();
+    if (!update) {
+      say("Tu as la dernière version.");
+      return;
+    }
+    say(`La version ${update.version} est disponible.`);
+    const yes = await confirmDialog({
+      title: `Mise à jour ${update.version} disponible`,
+      message:
+        "L'application va se fermer puis se relancer pendant l'installation. Tes réglages sont conservés.",
+      confirmLabel: "Installer",
+    });
+    if (!yes) return;
+    say("Téléchargement en cours...");
+    await update.downloadAndInstall();
+    await relaunch();
+  } catch (e) {
+    console.error("Mise à jour :", e);
+    say("Impossible de vérifier les mises à jour.");
+  } finally {
+    updateBusy = false;
+  }
+}
+
 // --- Thème clair / sombre ---
 type Theme = "light" | "dark";
 
@@ -500,58 +540,6 @@ async function sendMessage() {
 }
 
 // --- Commandes du bot ---
-function makeSelect(options: [string, string][], value: string): HTMLSelectElement {
-  const select = document.createElement("select");
-  for (const [val, label] of options) {
-    const opt = document.createElement("option");
-    opt.value = val;
-    opt.textContent = label;
-    select.appendChild(opt);
-  }
-  select.value = value;
-  return select;
-}
-
-function labelled(text: string, control: HTMLElement): HTMLLabelElement {
-  const label = document.createElement("label");
-  label.className = "field";
-  label.append(`${text} `, control);
-  return label;
-}
-
-// --- Lignes repliables ---
-// Lignes ouvertes (par clé) : elles restent ouvertes quand une liste est rechargée.
-const OPEN_ROWS = new Set<string>();
-
-// Transforme une ligne en « en-tête sur une seule ligne + corps affiché à la demande ».
-// Un clic sur le chevron ou sur une zone vide de l'en-tête ouvre / ferme le corps.
-function foldRow(row: HTMLElement, head: HTMLElement, body: HTMLElement, getKey: () => string) {
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "fold-toggle";
-  toggle.textContent = ">";
-
-  const apply = (open: boolean) => {
-    row.classList.toggle("open", open);
-    body.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.title = open ? "Replier" : "Déplier";
-  };
-  apply(OPEN_ROWS.has(getKey()));
-
-  const flip = () => {
-    const open = !row.classList.contains("open");
-    apply(open);
-    if (open) OPEN_ROWS.add(getKey());
-    else OPEN_ROWS.delete(getKey());
-  };
-  toggle.addEventListener("click", flip);
-  head.addEventListener("click", (e) => {
-    if ((e.target as HTMLElement).closest("input, button, select, textarea")) return;
-    flip();
-  });
-  head.prepend(toggle);
-}
 
 // --- Gestionnaire de commandes : la liste à gauche, la commande choisie à droite ---
 
@@ -2157,4 +2145,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("#loading").hidden = true;
   $("#app").hidden = false;
   render();
+
+  // Version affichée dans Paramètres + recherche de mise à jour au démarrage (après quelques secondes).
+  $("#app-version").textContent = await getVersion();
+  $("#update-check").addEventListener("click", () => void checkForUpdate(true));
+  window.setTimeout(() => void checkForUpdate(false), 4000);
 });
