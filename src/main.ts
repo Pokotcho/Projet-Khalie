@@ -548,7 +548,7 @@ const SELECTED_COMMAND: Record<string, string> = {};
 const COMMAND_FILTER: Record<string, "all" | "active" | "mod"> = {};
 
 // Un réglage : son nom au-dessus, son champ en dessous.
-// `asLabel` à false pour les menus déroulants (un <label> relancerait le menu au clic).
+// `asLabel` à false pour les menus déroulants (un <label> relance le menu au clic).
 function block(text: string, control: HTMLElement, asLabel = true): HTMLElement {
   const el = document.createElement(asLabel ? "label" : "div");
   el.className = "lab";
