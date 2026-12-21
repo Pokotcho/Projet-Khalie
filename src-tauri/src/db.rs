@@ -1046,12 +1046,14 @@ pub enum VoteResult {
     NoFunds(i64), // solde actuel
 }
 
+#[derive(Serialize, Clone)]
 pub struct BetWinner {
     pub name: String,
     pub stake: i64,
     pub payout: i64,
 }
 
+#[derive(Serialize, Clone)]
 pub struct BetOutcome {
     pub pot: i64,
     pub refunded: bool, // personne n'avait misé sur la réponse gagnante : tout est rendu
@@ -1099,7 +1101,12 @@ pub fn split_pot(pot: i64, stakes: &[(i64, i64)]) -> Vec<i64> {
 
 impl Db {
     // Crée un bet. Renvoie None s'il y en a déjà un en cours (ouvert ou fermé, pas terminé).
-    pub fn bet_create(&self, question: &str, options: &[String]) -> Result<Option<i64>, String> {
+    pub fn bet_create(
+        &self,
+        question: &str,
+        options: &[String],
+        closes_at: Option<i64>,
+    ) -> Result<Option<i64>, String> {
         self.with(|conn| {
             let tx = conn.unchecked_transaction()?;
             let active: i64 = tx.query_row(
@@ -1112,8 +1119,8 @@ impl Db {
             }
             let now = chrono::Utc::now().timestamp();
             tx.execute(
-                "INSERT INTO bets (question, status, created_at) VALUES (?1, 'open', ?2)",
-                rusqlite::params![question, now],
+                "INSERT INTO bets (question, status, created_at, closes_at) VALUES (?1, 'open', ?2, ?3)",
+                rusqlite::params![question, now, closes_at],
             )?;
             let id = tx.last_insert_rowid();
             for (i, label) in options.iter().enumerate() {
@@ -1124,6 +1131,21 @@ impl Db {
             }
             tx.commit()?;
             Ok(Some(id))
+        })
+    }
+
+    // Le bet ouvert dont l'heure de fin est passée (fermeture automatique des votes).
+    pub fn bet_due(&self) -> Result<Option<i64>, String> {
+        self.with(|conn| {
+            let now = chrono::Utc::now().timestamp();
+            conn.query_row(
+                "SELECT id FROM bets
+                 WHERE status = 'open' AND closes_at IS NOT NULL AND closes_at <= ?1
+                 ORDER BY id DESC LIMIT 1",
+                [now],
+                |r| r.get(0),
+            )
+            .optional()
         })
     }
 
@@ -1174,11 +1196,19 @@ impl Db {
     ) -> Result<VoteResult, String> {
         self.with(|conn| {
             let tx = conn.unchecked_transaction()?;
-            let status: Option<String> = tx
-                .query_row("SELECT status FROM bets WHERE id = ?1", [bet_id], |r| r.get(0))
+            // Ouvert, et pas passé l'heure de fin s'il y en a une.
+            let state: Option<(String, Option<i64>)> = tx
+                .query_row(
+                    "SELECT status, closes_at FROM bets WHERE id = ?1",
+                    [bet_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
                 .optional()?;
-            if status.as_deref() != Some("open") {
-                return Ok(VoteResult::NotOpen);
+            let now_s = chrono::Utc::now().timestamp();
+            match state {
+                Some((status, closes_at))
+                    if status == "open" && closes_at.map_or(true, |c| now_s < c) => {}
+                _ => return Ok(VoteResult::NotOpen),
             }
             let count: i64 = tx.query_row(
                 "SELECT COUNT(*) FROM bet_options WHERE bet_id = ?1",

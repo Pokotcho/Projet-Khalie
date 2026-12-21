@@ -6,6 +6,16 @@ import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 
+import {
+  betCardInit,
+  betCardRefresh,
+  betCardResolved,
+  betCardSetColors,
+  betCardSync,
+  betCardUpdate,
+  type BetCardResolved,
+} from "./betCard";
+
 import "@fontsource/sora/400.css";
 import "@fontsource/sora/600.css";
 import "@fontsource/sora/700.css";
@@ -193,6 +203,7 @@ interface BetSnapshot {
 interface BetSettings {
   min_stake: number;
   mods_can_vote: boolean;
+  vote_duration: number;
   reply_as: Role;
   option_format: string;
   cote_format: string;
@@ -200,6 +211,7 @@ interface BetSettings {
   announce_title: string;
   announce_options: string;
   announce_vote: string;
+  announce_time: string;
   recap: string;
   recap_empty: string;
   winner_one: string;
@@ -1714,20 +1726,10 @@ async function loadThrone() {
 }
 
 // --- Bets ---
-const BET_STATE: Record<BetSnapshot["status"], string> = {
-  open: "(votes ouverts)",
-  closed: "(votes terminés)",
-  resolved: "(terminé)",
-  cancelled: "(annulé)",
-};
 let lastBet: BetSnapshot | null = null;
 // Action « à confirmer » : un premier clic l'arme, un second clic dans les 4 s la lance.
 let armedAction: string | null = null;
 let armedTimer: number | undefined;
-
-function formatOdds(odds: number | null): string {
-  return odds === null ? "—" : `×${odds.toFixed(2).replace(".", ",")}`;
-}
 
 async function armOrRun(key: string, action: () => Promise<void>) {
   if (armedAction !== key) {
@@ -1756,65 +1758,33 @@ async function betAction(command: string, args?: Record<string, unknown>) {
   }
 }
 
-function renderBet(snap: BetSnapshot | null) {
+// `sync` : affichage sans animation (ouverture de l'onglet).
+function renderBet(snap: BetSnapshot | null, sync = false) {
   lastBet = snap;
-  $("#bet-empty").hidden = snap !== null;
-  $("#bet-live").hidden = snap === null;
-  if (!snap) return;
+  if (sync) betCardSync(snap);
+  else betCardUpdate(snap);
 
-  const active = snap.status === "open" || snap.status === "closed";
-  $("#bet-question").textContent = snap.question;
-  $("#bet-state").textContent = BET_STATE[snap.status];
-  $("#bet-summary").textContent = `Cagnotte : ${snap.pot} ${pointsName} · ${snap.voters} votant(s)`;
-
-  const body = $("#bet-body");
-  body.replaceChildren();
-  for (const o of snap.options) {
-    const tr = document.createElement("tr");
-    const cells = [
-      `${o.letter}) ${o.label}`,
-      `${o.total} (${Math.round(o.percent)} %)`,
-      String(o.voters),
-      formatOdds(o.odds),
-    ];
-    for (const text of cells) {
-      const td = document.createElement("td");
-      td.textContent = text; // textContent : jamais de HTML venant d'un viewer
-      tr.appendChild(td);
-    }
-    const last = document.createElement("td");
-    if (active) {
-      const key = `win:${o.letter}`;
-      const btn = document.createElement("button");
-      btn.className = "btn-small";
-      btn.textContent = armedAction === key ? "Confirmer ?" : "Gagnante";
-      btn.addEventListener("click", () =>
-        armOrRun(key, () => betAction("bet_resolve", { letter: o.letter })),
-      );
-      last.appendChild(btn);
-    } else if (snap.status === "resolved" && snap.winner === o.idx) {
-      last.textContent = "🏆 gagnante";
-    }
-    tr.appendChild(last);
-    body.appendChild(tr);
-  }
-
-  $("#bet-close").hidden = snap.status !== "open";
+  const active = snap !== null && (snap.status === "open" || snap.status === "closed");
+  $("#bet-close").hidden = !(snap !== null && snap.status === "open");
   const cancel = $("#bet-cancel");
   cancel.hidden = !active;
   cancel.textContent =
     armedAction === "cancel" ? "Confirmer l'annulation ?" : "Annuler le bet (rembourser)";
+  betCardRefresh();
 }
 
 async function loadBets() {
   const config = await invoke<BotConfig>("bot_get_state");
   pointsName = config.points.name;
   $<HTMLInputElement>("#bet-min-stake").value = String(config.bets.min_stake);
+  $<HTMLInputElement>("#bet-vote-duration").value = String(config.bets.vote_duration);
+  $<HTMLInputElement>("#bet-new-duration").value = String(config.bets.vote_duration);
   $<HTMLInputElement>("#bet-mods-vote").checked = config.bets.mods_can_vote;
   $<HTMLSelectElement>("#bet-reply-as").value = config.bets.reply_as;
   fillBetTexts(config.bets);
   fillOverlayEditor(config.overlay);
-  renderBet(await invoke<BetSnapshot | null>("bet_get_state"));
+  betCardSetColors(config.overlay.bar_colors);
+  renderBet(await invoke<BetSnapshot | null>("bet_get_state"), true);
 }
 
 // Champs de texte des réglages : [sélecteur, nom du réglage]
@@ -1825,6 +1795,7 @@ const BET_TEXT_FIELDS = [
   ["#bet-msg-title", "announce_title"],
   ["#bet-msg-options", "announce_options"],
   ["#bet-msg-vote", "announce_vote"],
+  ["#bet-msg-time", "announce_time"],
   ["#bet-msg-recap", "recap"],
   ["#bet-msg-recap-empty", "recap_empty"],
   ["#bet-msg-win-one", "winner_one"],
@@ -1848,6 +1819,7 @@ function collectBetSettings(): BetSettings {
   return {
     min_stake: Number($<HTMLInputElement>("#bet-min-stake").value) || 0,
     mods_can_vote: $<HTMLInputElement>("#bet-mods-vote").checked,
+    vote_duration: Math.max(0, Math.round(Number($<HTMLInputElement>("#bet-vote-duration").value) || 0)),
     reply_as: $<HTMLSelectElement>("#bet-reply-as").value as Role,
     ...texts,
   };
@@ -1877,8 +1849,10 @@ async function createBet() {
   const status = $("#bet-status");
   const question = $<HTMLInputElement>("#bet-new-question");
   const options = $<HTMLTextAreaElement>("#bet-new-options");
+  const duration = $<HTMLInputElement>("#bet-new-duration").value.trim();
   try {
     await invoke("bet_create", {
+      duration: duration === "" ? null : Math.max(0, Math.round(Number(duration) || 0)),
       question: question.value,
       options: options.value
         .split("\n")
@@ -1980,6 +1954,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   initSubTabs($("#views"));
   initModalPanels($("#views"));
   initInfoPopovers($("#views"));
+
+  betCardInit($("#bet-live"), {
+    pointsName: () => pointsName,
+    winLabel: (letter) => (armedAction === `win:${letter}` ? "Confirmer ?" : "Gagnante"),
+    onWin: (letter) =>
+      void armOrRun(`win:${letter}`, () => betAction("bet_resolve", { letter })),
+  });
+
   initOverlayEditor();
 
   // Boutons des cartes de connexion.
@@ -2134,6 +2116,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     $("#live-state").textContent = event.payload ? "en direct" : "hors ligne";
   });
 
+  await listen<BetCardResolved>("bet-resolved", (event) => betCardResolved(event.payload));
   await listen<BetSnapshot | null>("bet-updated", (event) => renderBet(event.payload));
 
   // Restauration des sessions sauvegardées.

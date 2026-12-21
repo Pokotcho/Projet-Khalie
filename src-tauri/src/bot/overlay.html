@@ -6,26 +6,58 @@
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden;
     font-family: "Segoe UI", system-ui, sans-serif; }
-  #stage { position: absolute; left: 0; top: 0; width: 640px; transform-origin: 0 0; }
+  #stage { position: absolute; left: 0; top: 0; width: 640px; padding-top: 22px; transform-origin: 0 0; }
   #card { position: relative; width: 100%; box-sizing: border-box; padding: 22px 26px; border-radius: 24px;
-    color: var(--text); background: var(--bg); display: flex; flex-direction: column; gap: 14px;
-    opacity: 0; transform: translateY(24px); transition: opacity .3s ease, transform .3s ease; }
-  #card.on { opacity: 1; transform: none;
-    transition: opacity var(--enter) var(--curve), transform var(--enter) var(--curve); }
+    color: var(--text); background: var(--bg); display: none; flex-direction: column; gap: 14px; }
+  .head { display: flex; align-items: center; gap: 18px; }
+  #ring { position: relative; flex: none; width: 72px; height: 72px; }
+  #ring svg { display: block; }
+  .track-ring { fill: none; stroke: var(--track); stroke-width: 5; }
+  .arc { fill: none; stroke: var(--text); stroke-width: 5; stroke-linecap: round;
+    stroke-dasharray: 163.4; stroke-dashoffset: 0; }
+  .arc.danger { stroke: #E24B4A; }
+  .sec { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center;
+    justify-content: center; font-size: 24px; font-weight: 700; }
+  .sec.danger { color: #E24B4A; }
+  .badge { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .badge svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .badge.gold { background: #EF9F27; color: #412402; }
+  .badge.grey { background: var(--track); color: var(--text); }
+  .tx { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .title { font-weight: 700; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
   .status { font-size: 16px; opacity: .75; }
   .rows { display: flex; flex-direction: column; gap: 12px; }
-  .row { display: flex; flex-direction: column; gap: 6px; transition: opacity .4s ease; }
-  .row.dim { opacity: .35; }
+  .row { position: relative; display: flex; flex-direction: column; gap: 6px;
+    transition: opacity .35s ease, transform .45s cubic-bezier(.34,1.56,.64,1); }
   .lab { display: flex; align-items: baseline; gap: 10px; font-size: 20px; }
   .ltr { font-weight: 700; min-width: 22px; }
   .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .odds { font-weight: 700; }
   .pct { opacity: .75; min-width: 56px; text-align: right; }
-  .track { height: 16px; border-radius: 99px; background: var(--track); overflow: hidden; }
-  .fill { height: 100%; width: 0; border-radius: 99px;
-    transition: width var(--enter) var(--curve); }
-  .row.win .txt, .row.win .ltr { text-decoration: underline; text-underline-offset: 4px; }
+  .track { position: relative; height: 16px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 99px; transition: width .6s cubic-bezier(.34,1.56,.64,1); }
+  .shine { position: absolute; top: 0; bottom: 0; left: -60px; width: 36px; background: rgba(255,255,255,.6);
+    transform: skewX(-20deg); pointer-events: none; }
+  .closed .row, .void .row { opacity: .55; }
+  .won .row { opacity: .3; transform: scale(.95); }
+  .won .row.win { opacity: 1; transform: scale(1.02); }
+  .won .row.win .fill { background: #EF9F27 !important; }
+  .won .row.win .ltr, .won .row.win .txt { color: #EF9F27; }
+  .wtitle { font-size: 15px; opacity: .75; margin-top: 4px; }
+  .wr { display: flex; justify-content: space-between; gap: 12px; font-size: 20px; padding: 6px 0;
+    border-top: 1px solid var(--track); }
+  .wname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wgain { font-weight: 700; white-space: nowrap; }
+  .wmore { font-size: 15px; opacity: .75; padding-top: 6px; border-top: 1px solid var(--track); }
+  .stamp { position: absolute; top: -16px; right: 22px; z-index: 3; padding: 6px 18px; border-radius: 10px;
+    font-size: 22px; font-weight: 700; transform: rotate(-6deg); }
+  .stamp.gold { background: #EF9F27; color: #412402; }
+  .stamp.red { background: #E24B4A; color: #FCEBEB; }
+  .stamp.grey { background: var(--track); color: var(--text); }
+  .conf { position: absolute; width: 10px; height: 15px; pointer-events: none; z-index: 4; }
+  .tag { position: absolute; z-index: 5; font-weight: 700; pointer-events: none; }
+  .flash { position: absolute; left: -8px; right: -8px; top: -4px; bottom: -4px; border-radius: 12px; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -38,23 +70,55 @@ var previewStatus = params.get("status") || "open";
 var card = document.getElementById("card");
 var stage = document.getElementById("stage");
 var nf = new Intl.NumberFormat("fr-FR");
+var HEX = /^#[0-9A-Fa-f]{6}$/;
+var GOLD = "#EF9F27";
+var BIG_BET = 1000; // à partir de cette mise, la mise déclenche des confettis
 var CURVES = {
   bounce: "cubic-bezier(.34,1.56,.64,1)",
   linear: "linear",
   accelerate: "cubic-bezier(.4,0,1,1)"
 };
-var HEX = /^#[0-9A-Fa-f]{6}$/;
+var OVERSHOOT = "cubic-bezier(.34,1.56,.64,1)";
+var EXIT_EASE = "cubic-bezier(.5,0,.9,.4)";
+var ICONS = {
+  trophy: '<svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  ban: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>'
+};
 
-var lastKey = "";
+var S = null;            // réglages courants
 var lastSettings = "";
+var kEnter = 1;          // durée d'entrée / 0,6 s : étire ou raccourcit l'animation d'apparition
+var ease = CURVES.bounce;
 var fails = 0;
-var parts = null; // { title, status, rows: [{row, txt, odds, pct, fill}] }
+var shown = null;        // { id, status, totals }
+var parts = null;        // { ring, title, status, rows: [...], winners }
+var gen = 0;             // change à chaque nouvelle carte ou sortie : annule les minuteries en attente
+var tickTimer = null;
+var stampEl = null;
+var exiting = false;   // sortie en cours : on ignore les mises à jour
+var quiet = false;     // affichage de rattrapage : pas d'animation, valeurs finales tout de suite
 
 function el(tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text; // jamais innerHTML : les textes viennent du chat
   return e;
+}
+
+// Animation : `scaled` = suit la durée d'entrée des réglages (0 = pas d'animation d'apparition).
+function an(target, keyframes, o, scaled) {
+  if (quiet) return;
+  var k = scaled ? kEnter : 1;
+  if (k <= 0) return;
+  var opts = { fill: o.fill || "both", duration: o.duration * k, delay: (o.delay || 0) * k,
+    easing: o.easing || "ease" };
+  target.animate(keyframes, opts);
+}
+
+function later(fn, ms) {
+  var g = gen;
+  setTimeout(function () { if (g === gen) fn(); }, ms);
 }
 
 // La page prend exactement la taille de la source navigateur d'OBS : le bloc est mis à l'échelle
@@ -72,59 +136,195 @@ function rgba(hex, percent) {
   return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + percent / 100 + ")";
 }
 
+function barColor(i) {
+  var list = S && S.bar_colors && S.bar_colors.length ? S.bar_colors : ["#B79CFF"];
+  var c = list[i % list.length];
+  return HEX.test(c) ? c : "#B79CFF";
+}
+
 function applySettings(s) {
   var key = JSON.stringify(s);
   if (key === lastSettings) return;
   lastSettings = key;
+  S = s;
   var bg = HEX.test(s.bg_color) ? s.bg_color : "#130B24";
   card.style.setProperty("--bg", rgba(bg, s.bg_opacity));
   card.style.setProperty("--text", HEX.test(s.text_color) ? s.text_color : "#EFEDF6");
   card.style.setProperty("--track", HEX.test(s.track_color) ? s.track_color : "#2A1D4D");
-  card.style.setProperty("--enter", Math.max(0, s.enter_secs) + "s");
-  card.style.setProperty("--curve", CURVES[s.curve] || CURVES.bounce);
+  kEnter = Math.max(0, s.enter_secs) / 0.6;
+  ease = CURVES[s.curve] || CURVES.bounce;
   stageWidth = s.width;
   fit();
-  lastKey = ""; // les couleurs des barres peuvent avoir changé : on reconstruit
-}
-
-function barColor(s, i) {
-  var list = s.bar_colors && s.bar_colors.length ? s.bar_colors : ["#B79CFF"];
-  var c = list[i % list.length];
-  return HEX.test(c) ? c : "#B79CFF";
+  if (parts) {
+    parts.rows.forEach(function (p, i) { p.fill.style.background = barColor(i); });
+    parts.rows.forEach(function (p) { p.odds.hidden = !s.show_odds; });
+  }
 }
 
 function odds(o) {
   return o === null || o === undefined ? "\u2014" : "\u00d7" + o.toFixed(2).replace(".", ",");
 }
 
-function build(bet, s) {
+function clock(ms) {
+  var s = Math.ceil(ms / 1000);
+  return s >= 60 ? Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) : String(s);
+}
+
+function count(target, to, duration, delay, format) {
+  if (quiet) { target.textContent = format(to); return; }
+  target.textContent = format(0);
+  var g = gen;
+  setTimeout(function () {
+    if (g !== gen) return;
+    var t0 = performance.now();
+    (function step(t) {
+      if (g !== gen) return;
+      var k = Math.min(1, (t - t0) / duration);
+      target.textContent = format(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }, delay);
+}
+
+function confetti(x, y, n) {
+  if (quiet) return;
+  var colors = [GOLD].concat((S && S.bar_colors) || []);
+  for (var k = 0; k < n; k++) {
+    var piece = el("i", "conf");
+    piece.style.left = x + "px";
+    piece.style.top = y + "px";
+    piece.style.background = colors[k % colors.length];
+    var angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+    var speed = 140 + Math.random() * 260;
+    var dx = Math.cos(angle) * speed, dy = Math.sin(angle) * speed;
+    var spin = (Math.random() - 0.5) * 900;
+    card.appendChild(piece);
+    (function (p) {
+      p.animate([
+        { transform: "translate(0,0) rotate(0)", opacity: 1 },
+        { transform: "translate(" + dx * 0.6 + "px," + dy + "px) rotate(" + spin * 0.5 + "deg)", opacity: 1, offset: 0.45 },
+        { transform: "translate(" + dx + "px," + (dy + 300) + "px) rotate(" + spin + "deg)", opacity: 0 }
+      ], { duration: 1500 + Math.random() * 700, easing: "cubic-bezier(.2,.6,.4,1)" }).onfinish = function () { p.remove(); };
+    })(piece);
+  }
+}
+
+// Centre d'un élément, dans le repère de la carte.
+function centerOf(target) {
+  var c = card.getBoundingClientRect(), r = target.getBoundingClientRect();
+  var sc = innerWidth / stageWidth;
+  return { x: (r.left - c.left + r.width / 2) / sc, y: (r.top - c.top + r.height / 2) / sc,
+    top: (r.top - c.top) / sc };
+}
+
+function shake() {
+  an(card, [
+    { transform: "translateX(0)" }, { transform: "translateX(-10px)", offset: 0.2 },
+    { transform: "translateX(10px)", offset: 0.4 }, { transform: "translateX(-7px)", offset: 0.6 },
+    { transform: "translateX(5px)", offset: 0.8 }, { transform: "translateX(0)" }
+  ], { duration: 420, fill: "none" });
+}
+
+function dropStamp() {
+  var old = stampEl;
+  stampEl = null;
+  if (!old) return;
+  an(old, [{ opacity: 0, transform: "scale(.6) rotate(-6deg)" }], { duration: 220 });
+  setTimeout(function () { old.remove(); }, 240);
+}
+
+function setStamp(text, kind, animated, delay) {
+  dropStamp();
+  var s = el("div", "stamp " + kind, text);
+  card.appendChild(s);
+  stampEl = s;
+  if (animated) {
+    an(s, [{ transform: "scale(3.2) rotate(-26deg)", opacity: 0 }, { transform: "scale(1) rotate(-6deg)", opacity: 1 }],
+      { duration: 380, delay: delay || 0, easing: OVERSHOOT, fill: "backwards" });
+  }
+}
+
+// --- Anneau (décompte ou badge) ---
+
+function ringOpen() {
+  parts.ring.innerHTML = '<svg width="72" height="72" viewBox="0 0 64 64"><circle class="track-ring" cx="32" cy="32" r="26"/>' +
+    '<circle class="arc" cx="32" cy="32" r="26" transform="rotate(-90 32 32)"/></svg><div class="sec"></div>';
+}
+
+function ringBadge(icon, kind) {
+  parts.ring.innerHTML = '<div class="badge ' + kind + '">' + ICONS[icon] + "</div>";
+  an(parts.ring.firstChild, [{ transform: "scale(0) rotate(-40deg)", opacity: 0 }, { transform: "scale(1) rotate(0)", opacity: 1 }],
+    { duration: 500, delay: 100, easing: OVERSHOOT, fill: "backwards" });
+}
+
+function stopTick() { clearInterval(tickTimer); tickTimer = null; }
+
+function startTick(bet) {
+  stopTick();
+  ringOpen();
+  var arc = parts.ring.querySelector(".arc"), sec = parts.ring.querySelector(".sec");
+  if (bet.closes_at === null || bet.closes_at === undefined) { sec.textContent = "\u221e"; return; }
+  var end = bet.closes_at * 1000;
+  var total = Math.max(1, (bet.closes_at - bet.created_at) * 1000);
+  var lastSec = Infinity;
+  function tick() {
+    var left = Math.max(0, end - Date.now());
+    arc.style.strokeDashoffset = String(163.4 * (1 - Math.min(1, left / total)));
+    sec.textContent = clock(left);
+    var danger = left > 0 && left <= 3000;
+    arc.classList.toggle("danger", danger);
+    sec.classList.toggle("danger", danger);
+    var s = Math.ceil(left / 1000);
+    if (danger && s < lastSec) {
+      an(parts.ring, [{ transform: "scale(1)" }, { transform: "scale(1.3)", offset: 0.35 }, { transform: "scale(1)" }],
+        { duration: 500, easing: OVERSHOOT, fill: "none" });
+    }
+    lastSec = s;
+    if (left <= 0) stopTick();
+  }
+  tick();
+  tickTimer = setInterval(tick, 100);
+}
+
+// --- Construction et mise à jour ---
+
+function build(bet) {
+  gen++;
+  exiting = false;
+  stopTick();
+  card.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
   card.textContent = "";
-  var title = el("div", "title");
-  var status = el("div", "status");
+  card.className = "";
+  card.style.display = "flex";
+  stampEl = null;
+  var head = el("div", "head");
+  var ring = el("div"); ring.id = "ring";
+  var tx = el("div", "tx");
+  var title = el("div", "title"), status = el("div", "status");
+  tx.appendChild(title); tx.appendChild(status);
+  head.appendChild(ring); head.appendChild(tx);
   var rowsBox = el("div", "rows");
   var rows = bet.options.map(function (o, i) {
     var row = el("div", "row");
     var lab = el("div", "lab");
-    var txt = el("span", "txt");
-    var oddsEl = el("span", "odds");
-    var pct = el("span", "pct");
+    var txt = el("span", "txt"), oddsEl = el("span", "odds"), pct = el("span", "pct");
     lab.appendChild(el("span", "ltr", o.letter));
     lab.appendChild(txt);
-    if (s.show_odds) lab.appendChild(oddsEl);
+    oddsEl.hidden = !(S && S.show_odds);
+    lab.appendChild(oddsEl);
     lab.appendChild(pct);
-    var track = el("div", "track");
-    var fill = el("div", "fill");
-    fill.style.background = barColor(s, i);
+    var track = el("div", "track"), fill = el("div", "fill");
+    fill.style.background = barColor(i);
     track.appendChild(fill);
-    row.appendChild(lab);
-    row.appendChild(track);
+    row.appendChild(lab); row.appendChild(track);
     rowsBox.appendChild(row);
-    return { row: row, txt: txt, odds: oddsEl, pct: pct, fill: fill };
+    return { row: row, txt: txt, odds: oddsEl, pct: pct, fill: fill, track: track };
   });
-  card.appendChild(title);
-  card.appendChild(rowsBox);
-  card.appendChild(status);
-  parts = { title: title, status: status, rows: rows };
+  var winners = el("div", "winners");
+  card.appendChild(head); card.appendChild(rowsBox); card.appendChild(winners);
+  parts = { ring: ring, title: title, status: status, rows: rows, winners: winners };
+  shown = { id: bet.id, status: bet.status, totals: bet.options.map(function (o) { return o.total; }) };
+  renderRows(bet);
 }
 
 function statusText(bet, d) {
@@ -132,57 +332,222 @@ function statusText(bet, d) {
   var people = nf.format(bet.voters) + (bet.voters > 1 ? " parieurs" : " parieur");
   if (bet.status === "open") return "Votes ouverts \u00b7 " + pot + " \u00b7 " + people;
   if (bet.status === "closed") return "Votes termin\u00e9s \u00b7 " + pot + " \u00b7 " + people;
-  if (bet.status === "resolved") {
-    var w = bet.options.filter(function (o) { return o.idx === bet.winner; })[0];
-    return "Termin\u00e9" + (w ? " : r\u00e9ponse " + w.letter + " gagnante" : "") + " \u00b7 " + pot;
-  }
+  if (bet.status === "resolved") return "Termin\u00e9 \u00b7 " + pot;
   return "Bet annul\u00e9 \u00b7 mises rendues";
 }
 
-function render(bet, d) {
-  var s = d.settings;
-  var key = bet.id + ":" + bet.options.length;
-  var rebuilt = key !== lastKey;
-  if (rebuilt) { build(bet, s); lastKey = key; }
+var lastData = null;
+function renderRows(bet) {
   parts.title.textContent = bet.question;
-  parts.status.textContent = statusText(bet, d);
-  var done = bet.status === "resolved";
+  parts.status.textContent = statusText(bet, lastData);
   bet.options.forEach(function (o, i) {
     var p = parts.rows[i];
+    if (!p) return;
     p.txt.textContent = o.label;
     p.odds.textContent = odds(o.odds);
     p.pct.textContent = Math.round(o.percent) + " %";
-    p.row.classList.toggle("win", done && o.idx === bet.winner);
-    p.row.classList.toggle("dim", done && o.idx !== bet.winner);
-    var width = Math.max(0, Math.min(100, o.percent)) + "%";
-    if (rebuilt) {
-      // largeur 0 d'abord, puis la vraie largeur : les barres se remplissent à l'apparition
-      requestAnimationFrame(function () { requestAnimationFrame(function () { p.fill.style.width = width; }); });
-    } else {
-      p.fill.style.width = width;
-    }
+    p.fill.style.width = Math.max(0, Math.min(100, o.percent)) + "%";
   });
 }
 
-function sample(d) {
+function pulse(i, add) {
+  var p = parts.rows[i];
+  if (!p) return;
+  var big = add >= BIG_BET;
+  an(p.row, [{ transform: "scale(1)" }, { transform: "scale(" + (big ? 1.07 : 1.04) + ")" }, { transform: "scale(1)" }],
+    { duration: 380, easing: OVERSHOOT, fill: "none" });
+  var flash = el("div", "flash");
+  flash.style.background = barColor(i);
+  p.row.appendChild(flash);
+  flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 600 }).onfinish = function () { flash.remove(); };
+  var c = centerOf(p.row);
+  var tag = el("div", "tag", "+" + nf.format(add));
+  tag.style.color = barColor(i);
+  tag.style.fontSize = big ? "30px" : "22px";
+  tag.style.right = "30px";
+  tag.style.top = (c.top - 14) + "px";
+  card.appendChild(tag);
+  tag.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-40px)", opacity: 0 }],
+    { duration: 850, easing: "ease-out" }).onfinish = function () { tag.remove(); };
+  if (big) confetti(c.x + 150, c.y, 18);
+}
+
+function applyClosed(animated) {
+  card.classList.add("closed");
+  var sec = parts.ring.querySelector(".sec"), arc = parts.ring.querySelector(".arc");
+  if (sec) { sec.textContent = "0"; sec.classList.add("danger"); }
+  if (arc) { arc.style.strokeDashoffset = "163.4"; arc.classList.remove("danger"); }
+  setStamp("Paris ferm\u00e9s", "red", animated);
+  if (animated) shake();
+}
+
+function enter(bet) {
+  build(bet);
+  startTick(bet);
+  var p = pcts(bet);
+  an(card, [
+    { transform: "translateY(-80px) scale(.88) rotate(-2.5deg)", opacity: 0 },
+    { transform: "translateY(10px) scale(1.03) rotate(.6deg)", opacity: 1, offset: 0.6 },
+    { transform: "none", opacity: 1 }
+  ], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }, true);
+  an(parts.ring, [{ transform: "scale(.3) rotate(-90deg)", opacity: 0 }, { transform: "none", opacity: 1 }],
+    { duration: 600, delay: 450, easing: OVERSHOOT, fill: "backwards" }, true);
+  parts.rows.forEach(function (r, i) {
+    an(r.row, [{ transform: "translateX(-90px) rotate(-4deg)", opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 550, delay: 300 + i * 150, easing: ease, fill: "backwards" }, true);
+    an(r.fill, [{ width: "0%" }, { width: p[i] + "%" }],
+      { duration: 900, delay: 700 + i * 150, easing: ease, fill: "backwards" }, true);
+    if (kEnter > 0) count(r.pct, Math.round(p[i]), 900 * kEnter, (700 + i * 150) * kEnter, function (n) { return n + " %"; });
+  });
+}
+
+function pcts(bet) { return bet.options.map(function (o) { return Math.max(0, Math.min(100, o.percent)); }); }
+
+function update(bet, outcome) {
+  var prev = shown;
+  var add = [];
+  bet.options.forEach(function (o, i) {
+    var a = o.total - (prev.totals[i] || 0);
+    if (a > 0) add.push([i, a]);
+  });
+  prev.totals = bet.options.map(function (o) { return o.total; });
+  renderRows(bet);
+  add.forEach(function (x) { pulse(x[0], x[1]); });
+  if (prev.status === bet.status) return;
+  var before = prev.status;
+  prev.status = bet.status;
+  if (bet.status === "closed" && before === "open") { stopTick(); applyClosed(true); }
+  else if (bet.status === "resolved") winners(bet, outcome);
+  else if (bet.status === "cancelled") cancelled();
+}
+
+function winners(bet, outcome) {
+  stopTick();
+  var list = (outcome && outcome.winners) || [];
+  var nobody = bet.pot === 0 || (outcome && outcome.refunded) || list.length === 0;
+  card.classList.remove("closed");
+  parts.status.textContent = nobody
+    ? (bet.pot === 0 ? "Termin\u00e9 \u00b7 aucun vote" : "Termin\u00e9 \u00b7 mises rendues (" + nf.format(bet.pot) + " " + lastData.points_name + ")")
+    : "Termin\u00e9 \u00b7 " + nf.format(bet.pot) + " " + lastData.points_name + " r\u00e9partis";
+  if (nobody) {
+    card.classList.add("void");
+    ringBadge("undo", "grey");
+    setStamp(bet.pot === 0 ? "Aucun vote" : "Mises rendues", "grey", true, 250);
+    return;
+  }
+  var go = 250;
+  card.classList.add("won");
+  var winRow = parts.rows[bet.winner];
+  if (winRow) {
+    winRow.row.classList.add("win");
+    an(winRow.row, [
+      { transform: "scale(1)" }, { transform: "scale(1.06) rotate(-1deg)", offset: 0.4 },
+      { transform: "scale(1.01) rotate(.5deg)", offset: 0.7 }, { transform: "scale(1.02)" }
+    ], { duration: 600, delay: go, easing: "ease-out", fill: "backwards" });
+    var shine = el("div", "shine");
+    winRow.track.appendChild(shine);
+    an(shine, [{ left: "-60px" }, { left: "110%" }], { duration: 750, delay: go + 150, easing: "ease-in-out" });
+    if (!quiet) [[0, 40, go + 60], [-140, 24, go + 260], [140, 24, go + 420]].forEach(function (b) {
+      later(function () { var c = centerOf(winRow.row); confetti(c.x + b[0] + 100, c.y, b[1]); }, b[2]);
+    });
+  }
+  ringBadge("trophy", "gold");
+  shake();
+  setStamp("Gagnant !", "gold", true, go + 300);
+  var top = list.slice(0, 3);
+  parts.winners.textContent = "";
+  parts.winners.appendChild(el("div", "wtitle", "Gagnants"));
+  top.forEach(function (w, i) {
+    var line = el("div", "wr");
+    var gain = el("span", "wgain");
+    line.appendChild(el("span", "wname", (i + 1) + ". " + w.name));
+    line.appendChild(gain);
+    parts.winners.appendChild(line);
+    an(line, [{ transform: "translateX(70px)", opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 450, delay: go + 800 + i * 220, easing: OVERSHOOT, fill: "backwards" });
+    gain.textContent = "+" + nf.format(w.payout) + " " + lastData.points_name;
+    count(gain, w.payout, 900, go + 800 + i * 220, function (n) { return "+" + nf.format(n) + " " + lastData.points_name; });
+  });
+  if (list.length > top.length) {
+    var more = list.length - top.length;
+    parts.winners.appendChild(el("div", "wmore", "et " + more + (more > 1 ? " autres" : " autre")));
+  }
+}
+
+function cancelled() {
+  stopTick();
+  card.classList.remove("closed");
+  card.classList.add("void");
+  parts.status.textContent = "Bet annul\u00e9 \u00b7 mises rendues";
+  ringBadge("ban", "grey");
+  setStamp("Annul\u00e9", "grey", true, 150);
+  shake();
+}
+
+// Sortie douce : les barres se vident, les réponses partent vers la droite, puis la carte tombe.
+function exit() {
+  if (!shown || exiting) return;
+  exiting = true;
+  var g = ++gen;
+  stopTick();
+  var n = parts.rows.length;
+  parts.rows.forEach(function (r, j) {
+    an(r.fill, [{ width: "0%" }], { duration: 250, delay: (n - 1 - j) * 70, easing: "ease-in" });
+    an(r.row, [{ transform: "translateX(70px) rotate(1.5deg)", opacity: 0 }],
+      { duration: 450, delay: 150 + j * 90, easing: EXIT_EASE });
+  });
+  var cardDelay = 150 + n * 90 + 250;
+  an(card, [{ transform: "translateY(44px) rotate(1deg) scale(.98)", opacity: 0 }],
+    { duration: 480, delay: cardDelay, easing: EXIT_EASE });
+  setTimeout(function () { if (gen === g) hideNow(); }, cardDelay + 480 + 80);
+}
+
+function hideNow() {
+  gen++;
+  exiting = false;
+  stopTick();
+  card.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
+  card.style.display = "none";
+  shown = null;
+  parts = null;
+}
+
+// Page rechargée (ou OBS rouvert) alors que le bet est déjà en cours ou vient de finir : sans animation d'entrée.
+function showStatic(bet, outcome) {
+  build(bet);
+  if (bet.status === "open") { startTick(bet); return; }
+  ringOpen();
+  if (bet.status === "closed") { applyClosed(false); return; }
+  var s = bet.status;
+  shown.status = "open";
+  quiet = true;
+  try { update(Object.assign({}, bet, { status: s }), outcome); } finally { quiet = false; }
+}
+
+function sample() {
   var st = previewStatus;
   var a = { idx: 0, letter: "A", label: "Oui", total: 1900, voters: 25, percent: 62, odds: 1.6 };
   var b = { idx: 1, letter: "B", label: "Non", total: 1220, voters: 16, percent: 38, odds: 2.6 };
-  return { id: -1, question: "Le boss tombe-t-il avant 20 h ?", status: st, pot: 3120, voters: 41,
-    winner: st === "resolved" ? 0 : null, options: [a, b] };
+  var now = Math.floor(Date.now() / 1000);
+  return { id: -1, question: "Le boss tombe-t-il avant 20 h ?", status: st, created_at: now - 20, closes_at: now + 40,
+    pot: 3120, voters: 41, winner: st === "resolved" ? 0 : null, options: [a, b] };
 }
 
 function apply(d) {
   fails = 0;
+  lastData = d;
   applySettings(d.settings);
-  var bet = preview ? sample(d) : d.bet;
+  var bet = preview ? sample() : d.bet;
   var show = preview ? true : d.visible;
-  if (bet && show) {
-    render(bet, d);
-    requestAnimationFrame(function () { card.classList.add("on"); });
-  } else {
-    card.classList.remove("on");
+  var outcome = preview ? { refunded: false, winners: [{ name: "Nox", stake: 1200, payout: 1900 }, { name: "Mimi", stake: 700, payout: 1220 }] } : d.outcome;
+  if (!(bet && show)) { if (shown) exit(); return; }
+  var active = bet.status === "open" || bet.status === "closed";
+  if (!shown || shown.id !== bet.id) {
+    if (active) enter(bet); else showStatic(bet, outcome);
+    return;
   }
+  if (!parts || exiting) return;
+  update(bet, outcome);
 }
 
 function tick() {
@@ -191,7 +556,7 @@ function tick() {
     .then(apply)
     .catch(function () {
       fails++;
-      if (fails >= 4) card.classList.remove("on"); // l'application est fermée : on masque
+      if (fails >= 4 && shown) exit(); // l'application est fermée : on masque
     });
 }
 setInterval(tick, 500);

@@ -138,6 +138,7 @@ pub fn run() {
             tauri::async_runtime::spawn(bot::auto::scheduler(app.handle().clone()));
             tauri::async_runtime::spawn(bot::auto::live_watcher(app.handle().clone()));
             tauri::async_runtime::spawn(bot::overlay::serve(app.handle().clone()));
+            tauri::async_runtime::spawn(bot::bets::deadline_loop(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

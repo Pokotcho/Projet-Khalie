@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 
 use super::{log, persist};
 use crate::AppState;
-use crate::db::BetSnapshot;
+use crate::db::{BetOutcome, BetSnapshot};
 
 // La page de l'overlay est incluse dans le programme.
 const PAGE: &str = include_str!("overlay.html");
@@ -125,6 +125,7 @@ struct Inner {
     rev: u64,                      // augmente à chaque changement du bet
     snapshot: Option<BetSnapshot>, // dernier état connu
     ended_at: Option<Instant>,     // moment où le bet s'est terminé (pendant cette exécution)
+    outcome: Option<(i64, BetOutcome)>, // résultat du dernier bet résolu (id du bet, gagnants)
 }
 
 pub struct Runtime {
@@ -137,6 +138,14 @@ impl Runtime {
             inner: Mutex::new(Inner::default()),
         }
     }
+}
+
+// Garde les gagnants du bet qui vient d'être résolu, pour l'animation de l'overlay.
+// À appeler AVANT `bets::emit_snapshot`.
+pub fn set_outcome(app: &AppHandle, id: i64, outcome: &BetOutcome) {
+    let state = app.state::<AppState>();
+    let mut inner = state.bot.overlay.inner.lock().unwrap();
+    inner.outcome = Some((id, outcome.clone()));
 }
 
 // Appelé à chaque changement du bet (voir `bets::emit_snapshot`).
@@ -178,12 +187,19 @@ fn state_json(app: &AppHandle) -> String {
         let config = state.bot.config.read().unwrap();
         (config.overlay.clone(), config.points.name.clone())
     };
-    let (rev, snapshot, ended) = {
+    let (rev, snapshot, ended, outcome) = {
         let inner = state.bot.overlay.inner.lock().unwrap();
+        let id = inner.snapshot.as_ref().map(|s| s.id);
+        let outcome = inner
+            .outcome
+            .as_ref()
+            .filter(|(oid, _)| Some(*oid) == id)
+            .map(|(_, o)| o.clone());
         (
             inner.rev,
             inner.snapshot.clone(),
             inner.ended_at.map(|t| t.elapsed().as_secs_f64()),
+            outcome,
         )
     };
     let shown = snapshot
@@ -194,6 +210,7 @@ fn state_json(app: &AppHandle) -> String {
         "rev": rev,
         "visible": shown,
         "bet": snapshot,
+        "outcome": outcome,
         "points_name": points_name,
         "settings": settings,
     })

@@ -335,6 +335,7 @@ impl Default for ThroneSettings {
 pub struct BetSettings {
     pub min_stake: u32,      // mise minimale par vote
     pub mods_can_vote: bool, // les modérateurs peuvent-ils miser ?
+    pub vote_duration: u32,  // durée des votes en secondes (0 = pas de limite)
     pub reply_as: Role,
     // Mise en forme des listes.
     pub option_format: String,
@@ -344,6 +345,7 @@ pub struct BetSettings {
     pub announce_title: String,
     pub announce_options: String,
     pub announce_vote: String,
+    pub announce_time: String,
     pub recap: String,
     pub recap_empty: String,
     pub winner_one: String,
@@ -359,6 +361,7 @@ impl Default for BetSettings {
         Self {
             min_stake: 10,
             mods_can_vote: true,
+            vote_duration: 120,
             reply_as: Role::Bot,
             option_format: "[lettre] - [texte]".into(),
             cote_format: "[lettre] [cote]".into(),
@@ -367,6 +370,7 @@ impl Default for BetSettings {
             announce_options: "[reponses]".into(),
             announce_vote: "Pour voter : ![commande_vote] A 100 (mise minimale : [mise_min] [points])"
                 .into(),
+            announce_time: "Vous avez [duree] pour voter !".into(),
             recap: "Votes terminés ! Cotes : [cotes]".into(),
             recap_empty: "Votes terminés ! Personne n'a voté.".into(),
             winner_one: "Félicitations ! [total] [points] vont à [gagnant] !".into(),
@@ -1378,6 +1382,16 @@ pub fn bot_bets_set_settings(app: AppHandle, settings: BetSettings) -> Result<()
         return Err("La mise minimale doit être comprise entre 1 et 1 000 000.".into());
     }
 
+    if settings.vote_duration != 0
+        && !(bets::MIN_DURATION..=bets::MAX_DURATION).contains(&settings.vote_duration)
+    {
+        return Err(format!(
+            "La durée des votes doit être 0 (pas de limite) ou comprise entre {} s et {} min.",
+            bets::MIN_DURATION,
+            bets::MAX_DURATION / 60
+        ));
+    }
+
     // Chaque message : entre 1 et 500 caractères (espaces de début et de fin retirés).
     let text = |value: &str, what: &str| -> Result<String, String> {
         let t = value.trim().to_string();
@@ -1399,6 +1413,7 @@ pub fn bot_bets_set_settings(app: AppHandle, settings: BetSettings) -> Result<()
     let cleaned = BetSettings {
         min_stake: settings.min_stake,
         mods_can_vote: settings.mods_can_vote,
+        vote_duration: settings.vote_duration,
         reply_as: settings.reply_as,
         option_format: short(&settings.option_format, "Format d'une réponse")?,
         cote_format: short(&settings.cote_format, "Format d'une cote")?,
@@ -1406,6 +1421,7 @@ pub fn bot_bets_set_settings(app: AppHandle, settings: BetSettings) -> Result<()
         announce_title: text(&settings.announce_title, "annonce : objet")?,
         announce_options: text(&settings.announce_options, "annonce : réponses")?,
         announce_vote: text(&settings.announce_vote, "annonce : comment voter")?,
+        announce_time: text(&settings.announce_time, "annonce : durée des votes")?,
         recap: text(&settings.recap, "fin des votes")?,
         recap_empty: text(&settings.recap_empty, "fin des votes sans vote")?,
         winner_one: text(&settings.winner_one, "un gagnant")?,

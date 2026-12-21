@@ -11,24 +11,18 @@
             </div>
           </div>
           <div id="bet-live" class="ev-live" hidden>
-            <div>
-              <strong id="bet-question" class="bet-question"></strong>
-              <span id="bet-state" class="chip-state"></span>
-            </div>
-            <p id="bet-summary" class="hint"></p>
-            <div class="table-wrap">
-              <table class="viewers-table">
-                <thead>
-                  <tr>
-                    <th>Réponse</th>
-                    <th>Points misés</th>
-                    <th>Votants</th>
-                    <th>Cote</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="bet-body"></tbody>
-              </table>
+            <div class="bt-stage" id="bt-stage">
+              <div class="bt-card" id="bt-card">
+                <div class="bt-head">
+                  <div class="bt-ring" id="bt-ring"></div>
+                  <div class="bt-title">
+                    <strong id="bet-question" class="bet-question"></strong>
+                    <p id="bet-summary" class="hint"></p>
+                  </div>
+                </div>
+                <div id="bt-rows"></div>
+                <div id="bt-winners"></div>
+              </div>
             </div>
             <div class="card-foot">
               <button id="bet-close" class="secondary">Terminer les votes</button>
@@ -44,7 +38,8 @@
               <h2>Nouveau pari</h2>
               <p class="hint">
                 Les modérateurs peuvent aussi l'ouvrir depuis le chat avec
-                <code>!bet Objet ; Réponse A ; Réponse B</code>. Un seul pari à la fois.
+                <code>!bet 90s Objet ; Réponse A ; Réponse B</code> (durée facultative). Un seul pari
+                à la fois.
               </p>
             </div>
           </div>
@@ -60,6 +55,10 @@
               class="auto-textarea"
               placeholder="Layka&#10;L'adversaire&#10;Égalité"
             ></textarea>
+          </label>
+          <label class="lab">
+            <span>Durée des votes (secondes, 0 = sans limite)</span>
+            <input type="number" id="bet-new-duration" min="0" max="3600" />
           </label>
           <div class="card-foot">
             <button id="bet-new-add">Ouvrir le pari</button>
@@ -169,6 +168,10 @@
             <span>Mise minimale</span>
             <input type="number" id="bet-min-stake" min="1" max="1000000" />
           </label>
+          <label class="lab">
+            <span>Durée des votes (s, 0 = sans limite)</span>
+            <input type="number" id="bet-vote-duration" min="0" max="3600" />
+          </label>
           <div class="lab">
             <span>Compte qui écrit</span>
             <select id="bet-reply-as" class="dd-select">
@@ -216,6 +219,11 @@
                 <span>Message 3 : comment voter</span>
                 <textarea id="bet-msg-vote" rows="2" maxlength="500" class="auto-textarea"></textarea>
                 <small class="hint">Champs : <code>[commande_vote]</code>, <code>[mise_min]</code>, <code>[points]</code></small>
+              </label>
+              <label class="lab">
+                <span>Message 4 : durée des votes</span>
+                <textarea id="bet-msg-time" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                <small class="hint">Champ : <code>[duree]</code>. Ajouté au message 3 quand les votes ont une durée.</small>
               </label>
             </div>
           </div>
