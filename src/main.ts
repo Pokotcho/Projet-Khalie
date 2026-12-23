@@ -5,6 +5,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
+import { showWhatsNew, showWhatsNewIfUpdated } from "./nouveautes";
 
 import {
   betCardInit,
@@ -2130,7 +2131,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   render();
 
   // Version affichée dans Paramètres + recherche de mise à jour au démarrage (après quelques secondes).
-  $("#app-version").textContent = await getVersion();
+  const version = await getVersion();
+  $("#app-version").textContent = version;
+  $("#whats-new").addEventListener("click", () => showWhatsNew(version));
+  showWhatsNewIfUpdated(version);
   $("#update-check").addEventListener("click", () => void checkForUpdate(true));
   window.setTimeout(() => void checkForUpdate(false), 4000);
 });
