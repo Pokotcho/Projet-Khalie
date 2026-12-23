@@ -96,6 +96,7 @@ var parts = null;        // { ring, title, status, rows: [...], winners }
 var gen = 0;             // change à chaque nouvelle carte ou sortie : annule les minuteries en attente
 var tickTimer = null;
 var stampEl = null;
+var kind = "bet";       // "bet" ou "poll" : ce qui est affiché
 var exiting = false;   // sortie en cours : on ignore les mises à jour
 var quiet = false;     // affichage de rattrapage : pas d'animation, valeurs finales tout de suite
 
@@ -157,7 +158,7 @@ function applySettings(s) {
   fit();
   if (parts) {
     parts.rows.forEach(function (p, i) { p.fill.style.background = barColor(i); });
-    parts.rows.forEach(function (p) { p.odds.hidden = !s.show_odds; });
+    parts.rows.forEach(function (p) { p.odds.hidden = !(s.show_odds || kind === "poll"); });
   }
 }
 
@@ -288,7 +289,8 @@ function startTick(bet) {
 
 // --- Construction et mise à jour ---
 
-function build(bet) {
+function build(bet, k) {
+  kind = k;
   gen++;
   exiting = false;
   stopTick();
@@ -310,7 +312,7 @@ function build(bet) {
     var txt = el("span", "txt"), oddsEl = el("span", "odds"), pct = el("span", "pct");
     lab.appendChild(el("span", "ltr", o.letter));
     lab.appendChild(txt);
-    oddsEl.hidden = !(S && S.show_odds);
+    oddsEl.hidden = !((S && S.show_odds) || kind === "poll"); // sondage : le nombre de votes reste affiché
     lab.appendChild(oddsEl);
     lab.appendChild(pct);
     var track = el("div", "track"), fill = el("div", "fill");
@@ -323,11 +325,18 @@ function build(bet) {
   var winners = el("div", "winners");
   card.appendChild(head); card.appendChild(rowsBox); card.appendChild(winners);
   parts = { ring: ring, title: title, status: status, rows: rows, winners: winners };
-  shown = { id: bet.id, status: bet.status, totals: bet.options.map(function (o) { return o.total; }) };
+  shown = { id: bet.id, kind: k, status: bet.status, totals: bet.options.map(function (o) { return o.total; }) };
   renderRows(bet);
 }
 
+function votesText(n) { return nf.format(n) + (n > 1 ? " votes" : " vote"); }
+
 function statusText(bet, d) {
+  if (kind === "poll") {
+    if (bet.status === "open") return "Sondage \u00b7 " + votesText(bet.pot);
+    if (bet.status === "resolved") return "Termin\u00e9 \u00b7 " + votesText(bet.pot);
+    return "Sondage annul\u00e9";
+  }
   var pot = nf.format(bet.pot) + " " + d.points_name;
   var people = nf.format(bet.voters) + (bet.voters > 1 ? " parieurs" : " parieur");
   if (bet.status === "open") return "Votes ouverts \u00b7 " + pot + " \u00b7 " + people;
@@ -344,7 +353,7 @@ function renderRows(bet) {
     var p = parts.rows[i];
     if (!p) return;
     p.txt.textContent = o.label;
-    p.odds.textContent = odds(o.odds);
+    p.odds.textContent = kind === "poll" ? nf.format(o.total) : odds(o.odds);
     p.pct.textContent = Math.round(o.percent) + " %";
     p.fill.style.width = Math.max(0, Math.min(100, o.percent)) + "%";
   });
@@ -381,8 +390,8 @@ function applyClosed(animated) {
   if (animated) shake();
 }
 
-function enter(bet) {
-  build(bet);
+function enter(bet, k) {
+  build(bet, k);
   startTick(bet);
   var p = pcts(bet);
   an(card, [
@@ -421,7 +430,40 @@ function update(bet, outcome) {
   else if (bet.status === "cancelled") cancelled();
 }
 
+// Sondage terminé : la ou les réponses en tête passent en or, sans liste de gagnants.
+function pollResult(bet) {
+  stopTick();
+  var win = (lastData && lastData.winning) || [];
+  card.classList.remove("closed");
+  parts.status.textContent = statusText(bet, lastData);
+  if (bet.pot === 0 || win.length === 0) {
+    card.classList.add("void");
+    ringBadge("undo", "grey");
+    setStamp("Aucun vote", "grey", true, 250);
+    return;
+  }
+  var go = 250;
+  card.classList.add("won");
+  win.forEach(function (i, n) {
+    var r = parts.rows[i];
+    if (!r) return;
+    r.row.classList.add("win");
+    an(r.row, [
+      { transform: "scale(1)" }, { transform: "scale(1.06) rotate(-1deg)", offset: 0.4 },
+      { transform: "scale(1.01) rotate(.5deg)", offset: 0.7 }, { transform: "scale(1.02)" }
+    ], { duration: 600, delay: go + n * 120, easing: "ease-out", fill: "backwards" });
+    var shine = el("div", "shine");
+    r.track.appendChild(shine);
+    an(shine, [{ left: "-60px" }, { left: "110%" }], { duration: 750, delay: go + 150 + n * 120, easing: "ease-in-out" });
+    if (!quiet) later(function () { var c = centerOf(r.row); confetti(c.x + 100, c.y, 30); }, go + 60 + n * 120);
+  });
+  ringBadge("trophy", "gold");
+  shake();
+  setStamp(win.length > 1 ? "\u00c9galit\u00e9 !" : "Gagnant !", "gold", true, go + 300);
+}
+
 function winners(bet, outcome) {
+  if (kind === "poll") { pollResult(bet); return; }
   stopTick();
   var list = (outcome && outcome.winners) || [];
   var nobody = bet.pot === 0 || (outcome && outcome.refunded) || list.length === 0;
@@ -478,7 +520,7 @@ function cancelled() {
   stopTick();
   card.classList.remove("closed");
   card.classList.add("void");
-  parts.status.textContent = "Bet annul\u00e9 \u00b7 mises rendues";
+  parts.status.textContent = kind === "poll" ? "Sondage annul\u00e9" : "Bet annul\u00e9 \u00b7 mises rendues";
   ringBadge("ban", "grey");
   setStamp("Annul\u00e9", "grey", true, 150);
   shake();
@@ -513,8 +555,8 @@ function hideNow() {
 }
 
 // Page rechargée (ou OBS rouvert) alors que le bet est déjà en cours ou vient de finir : sans animation d'entrée.
-function showStatic(bet, outcome) {
-  build(bet);
+function showStatic(bet, outcome, k) {
+  build(bet, k);
   if (bet.status === "open") { startTick(bet); return; }
   ringOpen();
   if (bet.status === "closed") { applyClosed(false); return; }
@@ -542,8 +584,9 @@ function apply(d) {
   var outcome = preview ? { refunded: false, winners: [{ name: "Nox", stake: 1200, payout: 1900 }, { name: "Mimi", stake: 700, payout: 1220 }] } : d.outcome;
   if (!(bet && show)) { if (shown) exit(); return; }
   var active = bet.status === "open" || bet.status === "closed";
-  if (!shown || shown.id !== bet.id) {
-    if (active) enter(bet); else showStatic(bet, outcome);
+  var k = preview ? (params.get("kind") || "bet") : (d.kind || "bet");
+  if (!shown || shown.id !== bet.id || shown.kind !== k) {
+    if (active) enter(bet, k); else showStatic(bet, outcome, k);
     return;
   }
   if (!parts || exiting) return;

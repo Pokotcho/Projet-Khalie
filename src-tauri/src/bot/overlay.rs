@@ -125,6 +125,8 @@ struct Inner {
     rev: u64,                      // augmente à chaque changement du bet
     snapshot: Option<BetSnapshot>, // dernier état connu
     ended_at: Option<Instant>,     // moment où le bet s'est terminé (pendant cette exécution)
+    kind: String,      // "bet" ou "poll" : ce que montre l'overlay
+    winning: Vec<i64>, // sondage terminé : réponse(s) en tête
     outcome: Option<(i64, BetOutcome)>, // résultat du dernier bet résolu (id du bet, gagnants)
 }
 
@@ -149,7 +151,7 @@ pub fn set_outcome(app: &AppHandle, id: i64, outcome: &BetOutcome) {
 }
 
 // Appelé à chaque changement du bet (voir `bets::emit_snapshot`).
-pub fn update(app: &AppHandle, snap: &BetSnapshot) {
+pub fn update(app: &AppHandle, snap: &BetSnapshot, kind: &str, winning: Vec<i64>) {
     let state = app.state::<AppState>();
     let mut inner = state.bot.overlay.inner.lock().unwrap();
     let finished = snap.status == "resolved" || snap.status == "cancelled";
@@ -164,6 +166,8 @@ pub fn update(app: &AppHandle, snap: &BetSnapshot) {
         inner.ended_at = Some(Instant::now());
     }
     inner.snapshot = Some(snap.clone());
+    inner.kind = kind.to_string();
+    inner.winning = winning;
     inner.rev += 1;
 }
 
@@ -187,7 +191,7 @@ fn state_json(app: &AppHandle) -> String {
         let config = state.bot.config.read().unwrap();
         (config.overlay.clone(), config.points.name.clone())
     };
-    let (rev, snapshot, ended, outcome) = {
+    let (rev, snapshot, ended, outcome, kind, winning) = {
         let inner = state.bot.overlay.inner.lock().unwrap();
         let id = inner.snapshot.as_ref().map(|s| s.id);
         let outcome = inner
@@ -200,7 +204,10 @@ fn state_json(app: &AppHandle) -> String {
             inner.snapshot.clone(),
             inner.ended_at.map(|t| t.elapsed().as_secs_f64()),
             outcome,
+            if inner.kind.is_empty() { "bet".to_string() } else { inner.kind.clone() },
+            inner.winning.clone(),
         )
+        
     };
     let shown = snapshot
         .as_ref()
@@ -211,6 +218,8 @@ fn state_json(app: &AppHandle) -> String {
         "visible": shown,
         "bet": snapshot,
         "outcome": outcome,
+        "kind": kind,
+        "winning": winning,
         "points_name": points_name,
         "settings": settings,
     })
@@ -296,7 +305,12 @@ async fn handle(app: AppHandle, mut sock: TcpStream) {
 pub async fn serve(app: AppHandle) {
     // Si un bet est déjà en cours au démarrage, l'overlay le reprend.
     if let Ok(Some(snap)) = app.state::<AppState>().db.bet_snapshot() {
-        update(&app, &snap);
+        update(&app, &snap, "bet", Vec::new());
+    }
+    if let Ok(Some(poll)) = app.state::<AppState>().db.poll_snapshot() {
+        if poll.status == "open" {
+            update(&app, &poll.to_overlay(), "poll", poll.winners.clone());
+        }
     }
     let port = app
         .state::<AppState>()

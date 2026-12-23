@@ -22,7 +22,7 @@ pub const MAX_DURATION: u32 = 3600; // et 1 h maximum
 
 // --- Outils ---
 
-fn clean(s: &str) -> String {
+pub(super) fn clean(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect::<String>()
@@ -80,7 +80,7 @@ pub fn emit_snapshot(app: &AppHandle) {
     let snap = app.state::<AppState>().db.bet_snapshot();
     if let Ok(s) = snap {
         if let Some(bet) = &s {
-            super::overlay::update(app, bet);
+            super::overlay::update(app, bet, "bet", Vec::new());
         }
         let _ = app.emit("bet-updated", s);
     }
@@ -91,7 +91,7 @@ fn letters(n: usize) -> String {
 }
 
 // "A" ou "a" -> 0
-fn letter_index(s: &str) -> Option<i64> {
+pub(super) fn letter_index(s: &str) -> Option<i64> {
     let mut chars = s.trim().chars();
     let c = chars.next()?;
     if chars.next().is_some() || !c.is_ascii_alphabetic() {
@@ -101,7 +101,7 @@ fn letter_index(s: &str) -> Option<i64> {
 }
 
 // 90 -> « 1 min 30 s »
-fn format_duration(secs: u32) -> String {
+pub(super) fn format_duration(secs: u32) -> String {
     match (secs / 60, secs % 60) {
         (0, s) => format!("{s} s"),
         (m, 0) => format!("{m} min"),
@@ -111,7 +111,7 @@ fn format_duration(secs: u32) -> String {
 
 // « 90s », « 2m », « 2min » -> secondes. Rien d'autre n'est reconnu, pour ne jamais confondre
 // une durée avec le début de l'objet du bet.
-fn parse_duration(word: &str) -> Option<u32> {
+pub(super) fn parse_duration(word: &str) -> Option<u32> {
     let w = word.to_lowercase();
     let (digits, factor) = if let Some(d) = w.strip_suffix("min") {
         (d, 60)
@@ -329,6 +329,10 @@ pub fn do_create(
         }
     }
 
+    if app.state::<AppState>().db.poll_open()?.is_some() {
+        return Err("Un sondage est en cours : termine-le ou annule-le d'abord.".into());
+    }
+
     let created = app
         .state::<AppState>()
         .db
@@ -491,6 +495,12 @@ fn reply_throttled(app: &AppHandle, command: &Command, msg: &ChatMessage, role: 
 }
 
 fn vote(app: &AppHandle, command: &Command, msg: &ChatMessage, args: &str) {
+    
+    // Pendant un sondage, la même commande sert à voter (sans montant).
+    if super::polls::try_vote(app, command, msg, args) {
+        return;
+    }
+
     let (s, points_name) = settings(app);
     let reply = |text: String| reply_throttled(app, command, msg, s.reply_as, text);
 

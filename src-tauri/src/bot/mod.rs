@@ -8,6 +8,7 @@ pub mod bets;
 pub mod raid;
 pub mod links;
 pub mod overlay;
+pub mod polls;
 
 use std::collections::HashMap;
 use std::fs;
@@ -59,13 +60,16 @@ pub enum Kind {
     BetCancel,    // !betannuler : annule et rembourse
     Vote,         // !vote A 100 : mise sur une réponse
     BetInfo,      // !mise : état du bet et mise du viewer
+    Poll,         // !poll Question ; A ; B : ouvre un sondage (modérateurs)
+    PollEnd,      // !pollfin : termine le sondage et affiche le résultat
+    PollCancel,   // !pollannuler : annule le sondage
     Permit,       // !permit @pseudo : autorise un viewer à poster des liens (modérateurs)
 }
 
 // Certaines commandes ne peuvent pas être ouvertes à tout le monde.
 fn level_allowed(kind: Kind, level: Level) -> bool {
     match kind {
-        Kind::CounterReset | Kind::Title | Kind::Category | Kind::Shoutout | Kind::Give | Kind::Take | Kind::Bet | Kind::BetEnd | Kind::BetWin | Kind::BetCancel | Kind::Permit => {
+        Kind::CounterReset | Kind::Title | Kind::Category | Kind::Shoutout | Kind::Give | Kind::Take | Kind::Bet | Kind::BetEnd | Kind::BetWin | Kind::BetCancel | Kind::Poll | Kind::PollEnd | Kind::PollCancel | Kind::Permit => {
             level != Level::Everyone
         }
         _ => true,
@@ -85,6 +89,9 @@ fn needs_response(kind: Kind) -> bool {
             | Kind::BetCancel
             | Kind::Vote
             | Kind::BetInfo
+            | Kind::Poll
+            | Kind::PollEnd
+            | Kind::PollCancel
             | Kind::Permit
     )
 }
@@ -127,6 +134,8 @@ pub struct BotConfig {
     pub throne: ThroneSettings, // dons Throne
     #[serde(default)]
     pub bets: BetSettings, // paris
+    #[serde(default)]
+    pub polls: PollSettings, // sondages
     #[serde(default)]
     pub raid: RaidSettings, // shoutout automatique des raids
     #[serde(default)]
@@ -326,6 +335,19 @@ impl Default for ThroneSettings {
                 "🎉 « [objet] » est entièrement financé grâce à la communauté, merci à tous ! 💜"
                     .into(),
         }
+    }
+}
+
+// Réglages des sondages.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollSettings {
+    pub vote_duration: u32, // durée des votes en secondes (0 = pas de limite)
+}
+
+impl Default for PollSettings {
+    fn default() -> Self {
+        Self { vote_duration: 60 }
     }
 }
 
@@ -588,6 +610,9 @@ impl BotConfig {
             builtin("betfin", Kind::BetEnd, Level::Moderator, "", 0, 0),
             builtin("betgagnant", Kind::BetWin, Level::Moderator, "", 0, 0),
             builtin("betannuler", Kind::BetCancel, Level::Moderator, "", 0, 0),
+            builtin("poll", Kind::Poll, Level::Moderator, "", 0, 0),
+            builtin("pollfin", Kind::PollEnd, Level::Moderator, "", 0, 0),
+            builtin("pollannuler", Kind::PollCancel, Level::Moderator, "", 0, 0),
             builtin("permit", Kind::Permit, Level::Moderator, "", 0, 0),
             builtin("vote", Kind::Vote, Level::Everyone, "", 0, 2),
             builtin("mise", Kind::BetInfo, Level::Everyone, "", 2, 10),
@@ -607,6 +632,7 @@ impl Default for BotConfig {
             events: EventSettings::default(),  
             throne: ThroneSettings::default(),  
             bets: BetSettings::default(),
+            polls: PollSettings::default(),
             raid: RaidSettings::default(),
             links: LinkSettings::default(),    
             send_limits: SendLimits::default(),

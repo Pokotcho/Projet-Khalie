@@ -311,6 +311,66 @@
       </div>
     </div>
 
+    <!-- ===== Jeu : Sondages ===== -->
+    <div class="subpanel" data-title="Sondages">
+      <div class="ev-grid">
+        <div class="card ev-card">
+          <div class="card-head">
+            <div>
+              <h2>Sondage en cours</h2>
+              <p id="poll-empty" class="hint">Aucun sondage pour le moment. Lances-en un à côté.</p>
+            </div>
+          </div>
+          <div id="poll-live" class="ev-live" hidden>
+            <strong id="poll-question" class="bet-question"></strong>
+            <p id="poll-summary" class="hint"></p>
+            <div id="poll-rows" class="pl-rows"></div>
+            <div class="card-foot">
+              <button id="poll-end" class="secondary">Terminer maintenant</button>
+              <button id="poll-cancel" class="secondary">Annuler le sondage</button>
+            </div>
+          </div>
+          <p id="poll-status" class="hint"></p>
+        </div>
+
+        <div class="card ev-card">
+          <div class="card-head">
+            <div>
+              <h2>Nouveau sondage</h2>
+              <p class="hint">
+                Les modérateurs peuvent aussi le lancer depuis le chat avec
+                <code>!poll 60s Question ; Réponse A ; Réponse B</code> (durée facultative). Les
+                viewers votent avec <code>!vote A</code>, un seul vote chacun. Le résultat s'affiche
+                sur l'overlay OBS (mêmes réglages que les paris).
+              </p>
+            </div>
+          </div>
+          <label class="lab">
+            <span>Question</span>
+            <input id="poll-new-question" maxlength="150" placeholder="On joue à quoi ensuite ?" />
+          </label>
+          <label class="lab">
+            <span>Réponses, une par ligne (2 à 6)</span>
+            <textarea
+              id="poll-new-options"
+              rows="3"
+              class="auto-textarea"
+              placeholder="Minecraft&#10;Valorant&#10;Discussion"
+            ></textarea>
+          </label>
+          <label class="lab">
+            <span>Durée des votes (secondes, 0 = sans limite)</span>
+            <input type="number" id="poll-new-duration" min="0" max="3600" />
+          </label>
+          <div class="card-foot">
+            <button id="poll-new-add">Lancer le sondage</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+
     <!-- ===== Prochain jeu ===== -->
     <div class="subpanel" data-title="Boss" data-soon>
       <div class="card soon-card">

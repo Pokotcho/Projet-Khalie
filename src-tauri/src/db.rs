@@ -13,6 +13,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::twitch::Role;
 use crate::AppState;
 
+mod polls;
+pub use polls::{PollSnapshot, PollVote};
+
 // Nombre de sauvegardes journalières conservées.
 const KEEP_BACKUPS: usize = 10;
 
@@ -436,7 +439,7 @@ fn open_checked(path: &Path) -> Result<Connection, String> {
 
 // Version de la structure de la base que cette application sait gérer.
 // À augmenter à chaque nouvelle étape ajoutée dans `migrate` (le dernier "PRAGMA user_version = N").
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 
 // Une base créée par une version plus récente de l'application ne doit pas être ouverte
 // par celle-ci : elle ne connaît pas toutes ses colonnes et risquerait de l'abîmer.
@@ -558,6 +561,34 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
              );
              CREATE INDEX idx_bet_votes_bet ON bet_votes(bet_id);
              PRAGMA user_version = 5;
+             COMMIT;",
+        )?;
+    }
+    if version < 6 {
+        conn.execute_batch(
+            "BEGIN;
+             CREATE TABLE polls (
+                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                 question   TEXT NOT NULL,
+                 status     TEXT NOT NULL,
+                 created_at INTEGER NOT NULL,
+                 closes_at  INTEGER,
+                 ended_at   INTEGER
+             );
+             CREATE TABLE poll_options (
+                 poll_id INTEGER NOT NULL,
+                 idx     INTEGER NOT NULL,
+                 label   TEXT NOT NULL,
+                 PRIMARY KEY (poll_id, idx)
+             );
+             CREATE TABLE poll_votes (
+                 poll_id    INTEGER NOT NULL,
+                 twitch_id  TEXT NOT NULL,
+                 option_idx INTEGER NOT NULL,
+                 voted_at   INTEGER NOT NULL,
+                 PRIMARY KEY (poll_id, twitch_id)
+             );
+             PRAGMA user_version = 6;
              COMMIT;",
         )?;
     }

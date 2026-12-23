@@ -474,6 +474,10 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
             super::bets::run(&app, &command, &msg, &args);
             None
         }
+        Kind::Poll | Kind::PollEnd | Kind::PollCancel => {
+            super::polls::run(&app, &command, &msg, &args);
+            None
+        }
         Kind::Permit => {
             super::links::permit(&app, &command, &msg, &args);
             None

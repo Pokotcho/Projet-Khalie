@@ -6,6 +6,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { showWhatsNew, showWhatsNewIfUpdated } from "./nouveautes";
+import { pollsInit, pollsLoad } from "./pollsUi";
 
 import {
   betCardInit,
@@ -107,6 +108,9 @@ interface BotCommand {
     | "bet_cancel"
     | "vote"
     | "bet_info"
+    | "poll" 
+    | "poll_end" 
+    | "poll_cancel"
     | "permit";
 }
 interface AutoSettings {
@@ -133,6 +137,7 @@ interface BotConfig {
   events: EventSettings;
   throne: ThroneSettings;
   bets: BetSettings;
+  polls: { vote_duration: number };
   raid: RaidSettings;
   links: LinkSettings;
   send_limits: SendLimits;
@@ -258,16 +263,19 @@ interface ViewersPage {
 const SILENT_KINDS: BotCommand["kind"][] = [
   "title", "category", "shoutout",
   "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info", "permit",
+  "poll", "poll_end", "poll_cancel",
 ];
 // Commandes qui ne peuvent pas être ouvertes à tout le monde.
 const MOD_ONLY_KINDS: BotCommand["kind"][] = [
   "counter_reset", "title", "category", "shoutout", "give", "take",
   "bet", "bet_end", "bet_win", "bet_cancel", "permit",
+  "poll", "poll_end", "poll_cancel",
 ];
 // Commandes réservées à la modération : rangées dans l'onglet Modération.
 const MODERATION_KINDS: BotCommand["kind"][] = [
   "counter_reset", "title", "category", "shoutout", "clip",
   "give", "take", "bet", "bet_end", "bet_win", "bet_cancel", "permit",
+  "poll", "poll_end", "poll_cancel",
 ];
 // Commandes rangées dans l'onglet Points (avec toutes les commandes qui ont un coût).
 const POINTS_KINDS: BotCommand["kind"][] = [
@@ -302,9 +310,12 @@ const KIND_HINT: Partial<Record<BotCommand["kind"], string>> = {
   bet_end: "Termine les votes et annonce les cotes.",
   bet_win: "Usage : !betgagnant A. Désigne la réponse gagnante et répartit la cagnotte.",
   bet_cancel: "Annule le bet et rend toutes les mises.",
-  vote: "Usage : !vote A 100 (ou !vote A tout). Mise des points sur une réponse du bet en cours.",
+  vote: "Usage : !vote A 100 (ou !vote A tout) pour miser sur un bet. Pendant un sondage : !vote A.",
   bet_info: "Affiche le bet en cours, les cotes et la mise du viewer.",
   permit: "Usage : !permit @pseudo. Autorise ce viewer à poster des liens pendant la durée réglée dans la carte Liens, sans message dans le chat.",
+  poll: "Usage : !poll 60s Question ; Réponse A ; Réponse B. Lance un sondage et l'annonce dans le chat.",
+  poll_end: "Termine le sondage et annonce le résultat.",
+  poll_cancel: "Annule le sondage en cours.",
 };
 
 // --- État de l'interface ---
@@ -1786,6 +1797,7 @@ async function loadBets() {
   fillOverlayEditor(config.overlay);
   betCardSetColors(config.overlay.bar_colors);
   renderBet(await invoke<BetSnapshot | null>("bet_get_state"), true);
+  await pollsLoad(config.polls.vote_duration);
 }
 
 // Champs de texte des réglages : [sélecteur, nom du réglage]
@@ -1962,6 +1974,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     onWin: (letter) =>
       void armOrRun(`win:${letter}`, () => betAction("bet_resolve", { letter })),
   });
+  
+  pollsInit();
 
   initOverlayEditor();
 

@@ -139,6 +139,7 @@ pub fn run() {
             tauri::async_runtime::spawn(bot::auto::live_watcher(app.handle().clone()));
             tauri::async_runtime::spawn(bot::overlay::serve(app.handle().clone()));
             tauri::async_runtime::spawn(bot::bets::deadline_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(bot::polls::deadline_loop(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -179,6 +180,11 @@ pub fn run() {
             bot::bets::bet_close,
             bot::bets::bet_resolve,
             bot::bets::bet_cancel,
+            bot::polls::poll_get_state,
+            bot::polls::poll_create,
+            bot::polls::poll_end,
+            bot::polls::poll_cancel,
+            bot::polls::poll_set_duration,
             bot::overlay::bot_overlay_set_settings,
             bot::overlay::bot_overlay_default_settings,
             bot::overlay::overlay_url,
