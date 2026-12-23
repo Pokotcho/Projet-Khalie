@@ -14,13 +14,14 @@ interface Entry {
 
 export const CHANGELOG: Entry[] = [
   {
-    version: "0.1.4",
+    version: "0.1.5",
     date: "23 décembre 2026",
     title: "Coucou Layka",
     items: [
       { tag: "nouveau", text: "Un temps pour voter : le bet se ferme tout seul à la fin du décompte (commande « !bet 90s Question ; A ; B »)." },
       { tag: "nouveau", text: "Nouvelle animation sur l'overlay OBS : apparition, décompte, mises en direct, gagnants et sortie en douceur." },
       { tag: "nouveau", text: "La nouvelle fenêtre que tu peux observer ici même pour afficher les MAJ" },
+      { tag: "nouveau", text: "Les sondages sont désormais disponibles, trouvables dans l'onglet <<jeux>>." },
       { tag: "ameliore", text: "La carte « Pari en cours » reprend le même design animé que l'overlay." },
       { tag: "ameliore", text: "Nouvelle icône de l'application." },
     ],
