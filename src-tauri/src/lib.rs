@@ -140,6 +140,7 @@ pub fn run() {
             tauri::async_runtime::spawn(bot::overlay::serve(app.handle().clone()));
             tauri::async_runtime::spawn(bot::bets::deadline_loop(app.handle().clone()));
             tauri::async_runtime::spawn(bot::polls::deadline_loop(app.handle().clone()));
+            bot::redeems::watch_main(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -185,6 +186,10 @@ pub fn run() {
             bot::polls::poll_end,
             bot::polls::poll_cancel,
             bot::polls::poll_set_duration,
+            bot::redeems::redeems_list,
+            bot::redeems::redeem_dismiss,
+            bot::redeems::redeems_clear,
+            bot::redeems::redeems_toggle_window,
             bot::overlay::bot_overlay_set_settings,
             bot::overlay::bot_overlay_default_settings,
             bot::overlay::overlay_url,

@@ -494,6 +494,12 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
         }
         return;
     };
+
+    // Commande payante réussie : elle apparaît dans la fenêtre « Redeems ».
+    if pays {
+        super::redeems::record(&app, who(&msg), &command.name, cost);
+    }
+
     let reply: String = reply.chars().take(500).collect();
     // La réponse part dans la file d'envoi, qui respecte les limites de Twitch.
     let item = Outgoing {

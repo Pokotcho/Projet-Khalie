@@ -9,6 +9,7 @@ pub mod raid;
 pub mod links;
 pub mod overlay;
 pub mod polls;
+pub mod redeems;
 
 use std::collections::HashMap;
 use std::fs;

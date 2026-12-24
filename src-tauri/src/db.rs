@@ -16,6 +16,9 @@ use crate::AppState;
 mod polls;
 pub use polls::{PollSnapshot, PollVote};
 
+mod redeems;
+pub use redeems::Redeem;
+
 // Nombre de sauvegardes journalières conservées.
 const KEEP_BACKUPS: usize = 10;
 
@@ -439,7 +442,7 @@ fn open_checked(path: &Path) -> Result<Connection, String> {
 
 // Version de la structure de la base que cette application sait gérer.
 // À augmenter à chaque nouvelle étape ajoutée dans `migrate` (le dernier "PRAGMA user_version = N").
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 
 // Une base créée par une version plus récente de l'application ne doit pas être ouverte
 // par celle-ci : elle ne connaît pas toutes ses colonnes et risquerait de l'abîmer.
@@ -589,6 +592,20 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
                  PRIMARY KEY (poll_id, twitch_id)
              );
              PRAGMA user_version = 6;
+             COMMIT;",
+        )?;
+    }
+    if version < 7 {
+        conn.execute_batch(
+            "BEGIN;
+             CREATE TABLE redeems (
+                 id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                 at      INTEGER NOT NULL,
+                 viewer  TEXT NOT NULL,
+                 command TEXT NOT NULL,
+                 cost    INTEGER NOT NULL
+             );
+             PRAGMA user_version = 7;
              COMMIT;",
         )?;
     }
