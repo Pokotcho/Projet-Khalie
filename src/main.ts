@@ -1974,7 +1974,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     onWin: (letter) =>
       void armOrRun(`win:${letter}`, () => betAction("bet_resolve", { letter })),
   });
-  
+
   pollsInit();
 
   initOverlayEditor();
@@ -2148,6 +2148,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const version = await getVersion();
   $("#app-version").textContent = version;
   $("#whats-new").addEventListener("click", () => showWhatsNew(version));
+  $("#open-redeems").addEventListener("click", () => void invoke("redeems_toggle_window"));
   showWhatsNewIfUpdated(version);
   $("#update-check").addEventListener("click", () => void checkForUpdate(true));
   window.setTimeout(() => void checkForUpdate(false), 4000);

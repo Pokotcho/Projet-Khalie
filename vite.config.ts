@@ -6,6 +6,13 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
 
+  // Deux pages : l'application et la fenêtre « Redeems »
+  build: {
+    rollupOptions: {
+      input: { main: "index.html", redeems: "redeems.html" },
+    },
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

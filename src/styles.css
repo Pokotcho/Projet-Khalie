@@ -1669,7 +1669,8 @@ body {
   align-items: center;
   justify-content: space-between;
   padding-left: 20px;
-  background: var(--bg);
+  background: var(--sf2);
+  border-bottom: 1px solid var(--ln);
   user-select: none;
 }
 
@@ -1698,7 +1699,7 @@ button.tb-btn {
 }
 
 button.tb-btn:not(:disabled):hover {
-  background: var(--sf2);
+  background: var(--ln);
   color: var(--tx);
 }
 

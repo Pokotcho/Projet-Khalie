@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redeems</title>
+    <link rel="stylesheet" href="/src/redeems.css" />
+    <script type="module" src="/src/redeems.ts" defer></script>
+  </head>
+  <body>
+    <div class="titlebar" data-tauri-drag-region>
+      <span class="tb-title" data-tauri-drag-region>Redeems</span>
+      <div class="tb-actions">
+        <button id="tb-min" class="tb-btn" type="button" aria-label="Réduire">
+          <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
+        </button>
+        <button id="tb-close" class="tb-btn close" type="button" aria-label="Fermer">
+          <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
+        </button>
+      </div>
+    </div>
+    <header>
+      <span id="count">Redeems</span>
+      <button id="clear" type="button" hidden>Tout effacer</button>
+    </header>
+    <ul id="list"></ul>
+    <p id="empty">Aucun redeem pour le moment.</p>
+  </body>
+</html>

@@ -1,0 +1,218 @@
+:root {
+  font-family: Sora, Inter, system-ui, "Segoe UI", sans-serif;
+  font-size: 14px;
+  --bg: #f4f1fa;
+  --sf: #ffffff;
+  --sf2: #ece7f7;
+  --ln: #dcd6ec;
+  --tx: #1a1230;
+  --mu: #5c5675;
+  --ac: #3a038d;
+  --on: #ffffff;
+  --bad: #b3261e;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #130b24;
+  --sf: #1e1438;
+  --sf2: #2a1d4d;
+  --ln: #38295f;
+  --tx: #efedf6;
+  --mu: #b3aac9;
+  --ac: #b79cff;
+  --on: #130b24;
+  --bad: #ff8a8a;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  color: var(--tx);
+  background: var(--bg);
+}
+
+/* Barre de titre : la même que celle de la fenêtre principale */
+.titlebar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 20px;
+  background: var(--sf2);
+  border-bottom: 1px solid var(--ln);
+  user-select: none;
+}
+
+.tb-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mu);
+}
+
+.tb-actions {
+  display: flex;
+  height: 100%;
+}
+
+button.tb-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mu);
+}
+
+button.tb-btn:hover {
+  background: var(--ln);
+  color: var(--tx);
+}
+
+button.tb-btn.close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.tb-btn svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ln);
+  font-weight: 700;
+}
+
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 99px;
+  color: var(--on);
+  background: var(--ac);
+  cursor: pointer;
+}
+
+button.armed {
+  background: var(--bad);
+}
+
+button[hidden] {
+  display: none;
+}
+
+#list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  animation: in 0.3s ease-out;
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd {
+  color: var(--ac);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  flex: none;
+  color: var(--mu);
+  font-size: 0.8rem;
+}
+
+.x {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--mu);
+  background: transparent;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.x:hover {
+  color: var(--bad);
+}
+
+#empty {
+  margin: 24px 12px;
+  text-align: center;
+  color: var(--mu);
+}
+
+#empty[hidden] {
+  display: none;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #list li {
+    animation: none;
+  }
+}
