@@ -83,39 +83,34 @@ fn options_text(snap: &PollSnapshot) -> String {
         .join(" • ")
 }
 
-// « A - Oui : 62 % (5 votes) • B - Non : 38 % (3 votes) »
-fn results_text(snap: &PollSnapshot) -> String {
-    snap.options
-        .iter()
-        .map(|o| {
-            format!(
-                "{} - {} : {} % ({} {})",
-                o.letter,
-                o.label,
-                o.percent.round() as i64,
-                o.votes,
-                plural(o.votes)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(" • ")
-}
-
 fn end_message(snap: &PollSnapshot) -> String {
     if snap.total == 0 {
         return format!("Sondage terminé : {} — personne n'a voté.", snap.question);
     }
-    let head = match snap.winners.as_slice() {
+    let best = |i: i64| &snap.options[i as usize];
+    match snap.winners.as_slice() {
         [one] => {
-            let o = &snap.options[*one as usize];
-            format!("Résultat : {} - {} l'emporte !", o.letter, o.label)
+            let o = best(*one);
+            format!(
+                "Sondage terminé : {} - {} l'emporte avec {} {} ({} %) !",
+                o.letter,
+                o.label,
+                o.votes,
+                plural(o.votes),
+                o.percent.round() as i64
+            )
         }
         many => {
             let names: Vec<String> = many.iter().map(|i| letter(*i)).collect();
-            format!("Résultat : égalité entre {} !", names.join(" et "))
+            let votes = best(many[0]).votes;
+            format!(
+                "Sondage terminé : égalité entre {} ({} {} chacune) !",
+                names.join(" et "),
+                votes,
+                plural(votes)
+            )
         }
-    };
-    format!("{head} {}", results_text(snap))
+    }
 }
 
 // --- Actions (communes au chat et à l'interface) ---
@@ -184,12 +179,17 @@ pub fn do_create(
     emit_snapshot(app);
 
     if let Some(snap) = state.db.poll_snapshot()? {
-        say(app, format!("Sondage ! {}", snap.question));
-        let mut how = format!("{} — Pour voter : !{} A", options_text(&snap), vote_command_name(app));
+        // Un seul message : la question, les réponses et comment voter.
+        let mut text = format!(
+            "Sondage ! {} — {} — Pour voter : !{} A",
+            snap.question,
+            options_text(&snap),
+            vote_command_name(app)
+        );
         if duration > 0 {
-            how.push_str(&format!(" — Vous avez {} pour voter !", format_duration(duration)));
+            text.push_str(&format!(" — Vous avez {} pour voter !", format_duration(duration)));
         }
-        say(app, how);
+        say(app, text);
     }
     log(app, format!("Sondage ouvert : {question}"));
     Ok(())
@@ -217,7 +217,6 @@ pub fn do_cancel(app: &AppHandle) -> Result<(), String> {
         return Err("Ce sondage est déjà terminé.".into());
     }
     emit_snapshot(app);
-    say(app, "Sondage annulé.".into());
     log(app, "Sondage annulé");
     Ok(())
 }

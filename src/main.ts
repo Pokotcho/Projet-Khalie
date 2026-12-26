@@ -273,23 +273,31 @@ const MOD_ONLY_KINDS: BotCommand["kind"][] = [
 ];
 // Commandes réservées à la modération : rangées dans l'onglet Modération.
 const MODERATION_KINDS: BotCommand["kind"][] = [
-  "counter_reset", "title", "category", "shoutout", "clip",
-  "give", "take", "bet", "bet_end", "bet_win", "bet_cancel", "permit",
-  "poll", "poll_end", "poll_cancel",
+  "counter_reset", "title", "category", "shoutout", "clip", "give", "take", "permit",
 ];
-// Commandes rangées dans l'onglet Points (avec toutes les commandes qui ont un coût).
-const POINTS_KINDS: BotCommand["kind"][] = [
-  "streak", "best_streak", "points", "points_list", "vote", "bet_info",
+// Commandes des paris et des sondages : rangées dans l'onglet Jeux.
+const BET_KINDS: BotCommand["kind"][] = [
+  "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info",
 ];
-
-const isModerationCommand = (c: BotCommand) => MODERATION_KINDS.includes(c.kind);
-const isPointsCommand = (c: BotCommand) =>
-  !isModerationCommand(c) && (POINTS_KINDS.includes(c.kind) || c.cost > 0);
+const POLL_KINDS: BotCommand["kind"][] = ["poll", "poll_end", "poll_cancel"];
+// Commandes d'information sur les points : rangées dans l'onglet Points, avec toutes les commandes payantes.
+const POINTS_KINDS: BotCommand["kind"][] = ["points", "points_list"];
+// Commandes qu'on ne peut pas désactiver (d'autres fonctions en dépendent).
+const ALWAYS_ON_KINDS: BotCommand["kind"][] = ["vote"];
 
 // Onglet où se range une commande.
-type CommandTab = "commands" | "moderation" | "points";
+type CommandTab = "commands" | "moderation" | "points" | "bets" | "polls";
 const commandTab = (c: BotCommand): CommandTab =>
-  isModerationCommand(c) ? "moderation" : isPointsCommand(c) ? "points" : "commands";
+  BET_KINDS.includes(c.kind)
+    ? "bets"
+    : POLL_KINDS.includes(c.kind)
+      ? "polls"
+      : MODERATION_KINDS.includes(c.kind)
+        ? "moderation"
+        : POINTS_KINDS.includes(c.kind) || c.cost > 0
+          ? "points"
+          : "commands";
+
 
 const KIND_HINT: Partial<Record<BotCommand["kind"], string>> = {
   list: "Liste des commandes accessibles à tous.",
@@ -481,7 +489,11 @@ function switchTab(tab: Tab) {
   if (tab === "settings") loadSettings();
   if (tab === "auto") loadAuto();
   if (tab === "points") loadPoints();
-  if (tab === "bets") loadBets();
+
+  if (tab === "bets") {
+    loadBets();
+    loadGameCommands();
+  }
 
   if (tab === "events") {
     loadEvents();
@@ -696,7 +708,7 @@ function mountCommands(
         }
       }
       const wrap = document.createElement("div");
-      wrap.className = "lwrap" + (cmd.name === selected ? " on" : "") + (cmd.enabled ? "" : " off");
+      wrap.className = "lwrap" + (cmd.name === selected ? " on" : "") + (cmd.enabled || ALWAYS_ON_KINDS.includes(cmd.kind) ? "" : " off");
 
       const pick = document.createElement("button");
       pick.type = "button";
@@ -742,7 +754,8 @@ function mountCommands(
         renderList();
       });
 
-      wrap.append(pick, box);
+      if (ALWAYS_ON_KINDS.includes(cmd.kind)) wrap.append(pick);
+      else wrap.append(pick, box);
       items.append(wrap);
     }
     if (!items.hasChildNodes()) {
@@ -775,7 +788,7 @@ function mountCommands(
     activeRow.className = "switch-row";
     const enabled = document.createElement("input");
     enabled.type = "checkbox";
-    enabled.checked = cmd.enabled;
+    enabled.checked = cmd.enabled || ALWAYS_ON_KINDS.includes(cmd.kind);
     detailEnabled = enabled;
     activeRow.append("Commande active", enabled);
     enabled.addEventListener("change", async () => {
@@ -794,7 +807,8 @@ function mountCommands(
     nameInput.maxLength = 25;
     nameInput.title = "Nom de la commande (modifiable, puis Enregistrer)";
 
-    detail.append(title, activeRow, block("Nom (sans le !)", nameInput));
+    if (ALWAYS_ON_KINDS.includes(cmd.kind)) detail.append(title, block("Nom (sans le !)", nameInput));
+    else detail.append(title, activeRow, block("Nom (sans le !)", nameInput));
 
     // Explication du rôle de la commande.
     const hintText = KIND_HINT[cmd.kind];
@@ -905,10 +919,10 @@ async function loadCommands() {
   const list = $("#commands-list");
   mountCommands(
     list,
-    config.commands.filter((c) => commandTab(c) === "commands" || commandTab(c) === "moderation"),
+    config.commands.filter((c) => commandTab(c) === "commands"),
     "#commands-status",
     false,
-    { showMod: true, newModal: "new-command-modal" },
+    { newModal: "new-command-modal" },
   );
 }
 
@@ -930,10 +944,27 @@ async function loadPointsCommands() {
   );
 }
 
+async function loadGameCommands() {
+  const config = await invoke<BotConfig>("bot_get_state");
+  mountCommands(
+    $("#bets-commands-list"),
+    config.commands.filter((c) => commandTab(c) === "bets"),
+    "#bets-commands-status",
+    false,
+  );
+  mountCommands(
+    $("#polls-commands-list"),
+    config.commands.filter((c) => commandTab(c) === "polls"),
+    "#polls-commands-status",
+    false,
+  );
+}
+
 async function refreshCommandLists() {
   await loadCommands();
   await loadModerationCommands();
   await loadPointsCommands();
+  await loadGameCommands();
 }
 
 async function createPaidCommand() {

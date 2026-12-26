@@ -343,7 +343,8 @@ pub async fn handle(app: AppHandle, msg: ChatMessage) {
     let Some(command) = command else {
         return;
     };
-    if !command.enabled {
+    // La commande de vote ne peut pas être désactivée : les paris et les sondages en dépendent.
+    if !command.enabled && command.kind != Kind::Vote {
         return;
     }
 

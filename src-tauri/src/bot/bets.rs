@@ -226,6 +226,21 @@ fn announce_messages(
     ]
 }
 
+// Un seul message d'annonce : objet, réponses, puis comment voter. S'il dépasse les 500 caractères
+// de Twitch, c'est le début (objet et réponses) qui est raccourci : « comment voter » reste entier.
+fn announce_text(parts: [String; 3]) -> String {
+    let [title, options, how] = parts;
+    let head = format!("{title} — {options}");
+    let room = 500usize.saturating_sub(how.chars().count() + 3);
+    let head = if head.chars().count() > room {
+        let cut: String = head.chars().take(room.saturating_sub(1)).collect();
+        format!("{cut}…")
+    } else {
+        head
+    };
+    format!("{head} — {how}")
+}
+
 fn recap_message(s: &BetSettings, snap: &BetSnapshot) -> String {
     let template = if snap.pot == 0 { &s.recap_empty } else { &s.recap };
     fill(
@@ -344,9 +359,8 @@ pub fn do_create(
 
     if let Some(snap) = app.state::<AppState>().db.bet_snapshot()? {
         let vote_cmd = cmd_name(app, Kind::Vote, "vote");
-        for text in announce_messages(&s, &snap, &vote_cmd, &points_name, duration) {
-            say(app, s.reply_as, text);
-        }
+        let text = announce_text(announce_messages(&s, &snap, &vote_cmd, &points_name, duration));
+        say(app, s.reply_as, text);
     }
     log(app, format!("Bet ouvert : {question}"));
     Ok(())
