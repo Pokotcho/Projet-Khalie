@@ -360,10 +360,6 @@ pub struct BetSettings {
     pub mods_can_vote: bool, // les modérateurs peuvent-ils miser ?
     pub vote_duration: u32,  // durée des votes en secondes (0 = pas de limite)
     pub reply_as: Role,
-    // Mise en forme des listes.
-    pub option_format: String,
-    pub cote_format: String,
-    pub list_separator: String,
     // Messages.
     pub announce: String,
     pub recap: String,
@@ -383,10 +379,7 @@ impl Default for BetSettings {
             mods_can_vote: true,
             vote_duration: 120,
             reply_as: Role::Bot,
-            option_format: "[lettre] - [texte]".into(),
-            cote_format: "[lettre] [cote]".into(),
-            list_separator: " • ".into(),
-            announce: "Bet en cours ! Pour voter : ![commande_vote] A 100 (mise minimale : [mise_min] [points]){ Vous avez [duree] }"
+            announce: "Bet en cours ! Pour voter : ![commande_vote] A 100 (mise minimale : [mise_min] [points]){ Vous avez [duree] !}"
                 .into(),
             recap: "Votes terminés ! Cotes : [cotes]".into(),
             recap_empty: "Votes terminés ! Personne n'a voté.".into(),
@@ -1422,23 +1415,12 @@ pub fn bot_bets_set_settings(app: AppHandle, settings: BetSettings) -> Result<()
             Ok(t)
         }
     };
-    // Formats courts : les espaces comptent (ex. « [lettre] - [texte] »).
-    let short = |value: &str, what: &str| -> Result<String, String> {
-        if value.trim().is_empty() || value.chars().count() > 100 {
-            Err(format!("« {what} » doit faire entre 1 et 100 caractères."))
-        } else {
-            Ok(value.to_string())
-        }
-    };
 
     let cleaned = BetSettings {
         min_stake: settings.min_stake,
         mods_can_vote: settings.mods_can_vote,
         vote_duration: settings.vote_duration,
         reply_as: settings.reply_as,
-        option_format: short(&settings.option_format, "Format d'une réponse")?,
-        cote_format: short(&settings.cote_format, "Format d'une cote")?,
-        list_separator: short(&settings.list_separator, "Séparateur")?,
         announce: text(&settings.announce, "message de lancement")?,
         recap: text(&settings.recap, "fin des votes")?,
         recap_empty: text(&settings.recap_empty, "fin des votes sans vote")?,

@@ -211,9 +211,6 @@ interface BetSettings {
   mods_can_vote: boolean;
   vote_duration: number;
   reply_as: Role;
-  option_format: string;
-  cote_format: string;
-  list_separator: string;
   announce: string;
   recap: string;
   recap_empty: string;
@@ -1830,9 +1827,6 @@ async function loadBets() {
 
 // Champs de texte des réglages : [sélecteur, nom du réglage]
 const BET_TEXT_FIELDS = [
-  ["#bet-option-format", "option_format"],
-  ["#bet-cote-format", "cote_format"],
-  ["#bet-separator", "list_separator"],
   ["#bet-msg-announce", "announce"],
   ["#bet-msg-recap", "recap"],
   ["#bet-msg-recap-empty", "recap_empty"],

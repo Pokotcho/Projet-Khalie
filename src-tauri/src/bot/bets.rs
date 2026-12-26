@@ -157,38 +157,13 @@ fn fill(template: &str, fields: &[(&str, String)]) -> String {
     out
 }
 
-// « A - Moi • B - Lui • C - Égalité »
-fn options_text(s: &BetSettings, snap: &BetSnapshot) -> String {
-    snap.options
-        .iter()
-        .map(|o| {
-            fill(
-                &s.option_format,
-                &[("[lettre]", o.letter.clone()), ("[texte]", o.label.clone())],
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(&s.list_separator)
-}
-
 // « A ×1,67 • B ×3,33 • C — »
-fn odds_text(s: &BetSettings, snap: &BetSnapshot) -> String {
+fn odds_text(snap: &BetSnapshot) -> String {
     snap.options
         .iter()
-        .map(|o| {
-            fill(
-                &s.cote_format,
-                &[
-                    ("[lettre]", o.letter.clone()),
-                    ("[texte]", o.label.clone()),
-                    ("[cote]", format_odds(o.odds)),
-                    ("[total]", o.total.to_string()),
-                    ("[votants]", o.voters.to_string()),
-                ],
-            )
-        })
+        .map(|o| format!("{} {}", o.letter, format_odds(o.odds)))
         .collect::<Vec<_>>()
-        .join(&s.list_separator)
+        .join(" • ")
 }
 
 // Message de lancement : un seul texte. Ce qui est entre { } n'est gardé que si les votes ont une durée.
@@ -213,7 +188,6 @@ fn announce_message(
         &template,
         &[
             ("[objet]", snap.question.clone()),
-            ("[reponses]", options_text(s, snap)),
             ("[commande_vote]", vote_cmd.to_string()),
             ("[mise_min]", s.min_stake.max(1).to_string()),
             ("[points]", points_name.to_string()),
@@ -234,7 +208,7 @@ fn recap_message(s: &BetSettings, snap: &BetSnapshot) -> String {
     fill(
         template,
         &[
-            ("[cotes]", odds_text(s, snap)),
+            ("[cotes]", odds_text(snap)),
             ("[objet]", snap.question.clone()),
             ("[total]", snap.pot.to_string()),
         ],
@@ -593,7 +567,7 @@ fn info(app: &AppHandle, msg: &ChatMessage, s: &BetSettings, points_name: &str) 
             "@{} Bet : {} — {} ({state_text}) — {mine}",
             who(msg),
             snap.question,
-            odds_text(s, &snap)
+            odds_text(&snap)
         ),
     );
 }
