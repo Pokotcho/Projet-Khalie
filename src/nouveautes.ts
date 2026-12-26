@@ -14,7 +14,7 @@ interface Entry {
 
 export const CHANGELOG: Entry[] = [
   {
-    version: "0.1.7",
+    version: "0.1.8",
     date: "26 décembre 2026",
     title: "Coucou Layka",
     items: [
