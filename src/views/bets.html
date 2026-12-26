@@ -206,24 +206,13 @@
           <div class="subpanel" data-title="Annonce">
             <div class="msg-grid">
               <label class="lab">
-                <span>Message 1 : l'objet</span>
-                <textarea id="bet-msg-title" rows="2" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">Champ : <code>[objet]</code></small>
-              </label>
-              <label class="lab">
-                <span>Message 2 : les réponses</span>
-                <textarea id="bet-msg-options" rows="2" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">Champs : <code>[reponses]</code>, <code>[objet]</code></small>
-              </label>
-              <label class="lab">
-                <span>Message 3 : comment voter</span>
-                <textarea id="bet-msg-vote" rows="2" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">Champs : <code>[commande_vote]</code>, <code>[mise_min]</code>, <code>[points]</code></small>
-              </label>
-              <label class="lab">
-                <span>Message 4 : durée des votes</span>
-                <textarea id="bet-msg-time" rows="2" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">Champ : <code>[duree]</code>. Ajouté au message 3 quand les votes ont une durée.</small>
+                <span>Message de lancement</span>
+                <textarea id="bet-msg-announce" rows="3" maxlength="500" class="auto-textarea"></textarea>
+                <small class="hint">
+                  Champs : <code>[objet]</code>, <code>[reponses]</code>, <code>[commande_vote]</code>,
+                  <code>[mise_min]</code>, <code>[points]</code>, <code>[duree]</code>. Ce qui est entre
+                  <code>{</code> et <code>}</code> n'apparaît que si les votes ont une durée.
+                </small>
               </label>
             </div>
           </div>

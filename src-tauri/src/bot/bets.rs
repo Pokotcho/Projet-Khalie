@@ -191,54 +191,42 @@ fn odds_text(s: &BetSettings, snap: &BetSnapshot) -> String {
         .join(&s.list_separator)
 }
 
-// Les trois messages d'annonce : l'objet, les réponses, puis comment voter.
-fn announce_messages(
+// Message de lancement : un seul texte. Ce qui est entre { } n'est gardé que si les votes ont une durée.
+fn announce_message(
     s: &BetSettings,
     snap: &BetSnapshot,
     vote_cmd: &str,
     points_name: &str,
     duration: u32,
-) -> [String; 3] {
-    let objet = ("[objet]", snap.question.clone());
-    let mut how_to_vote = fill(
-        &s.announce_vote,
+) -> String {
+    let mut template = String::new();
+    let mut inside = false;
+    for ch in s.announce.chars() {
+        match ch {
+            '{' => inside = true,
+            '}' => inside = false,
+            _ if inside && duration == 0 => {}
+            _ => template.push(ch),
+        }
+    }
+    let text = fill(
+        &template,
         &[
+            ("[objet]", snap.question.clone()),
+            ("[reponses]", options_text(s, snap)),
             ("[commande_vote]", vote_cmd.to_string()),
             ("[mise_min]", s.min_stake.max(1).to_string()),
             ("[points]", points_name.to_string()),
+            ("[duree]", format_duration(duration)),
         ],
     );
-    // Avec une durée, le message 3 précise aussi combien de temps il reste pour voter.
-    if duration > 0 {
-        how_to_vote.push(' ');
-        how_to_vote.push_str(&fill(
-            &s.announce_time,
-            &[("[duree]", format_duration(duration))],
-        ));
-    }
-    [
-        fill(&s.announce_title, &[objet.clone()]),
-        fill(
-            &s.announce_options,
-            &[("[reponses]", options_text(s, snap)), objet],
-        ),
-        how_to_vote,
-    ]
-}
-
-// Un seul message d'annonce : objet, réponses, puis comment voter. S'il dépasse les 500 caractères
-// de Twitch, c'est le début (objet et réponses) qui est raccourci : « comment voter » reste entier.
-fn announce_text(parts: [String; 3]) -> String {
-    let [title, options, how] = parts;
-    let head = format!("{title} — {options}");
-    let room = 500usize.saturating_sub(how.chars().count() + 3);
-    let head = if head.chars().count() > room {
-        let cut: String = head.chars().take(room.saturating_sub(1)).collect();
+    // Twitch refuse plus de 500 caractères.
+    if text.chars().count() > 500 {
+        let cut: String = text.chars().take(499).collect();
         format!("{cut}…")
     } else {
-        head
-    };
-    format!("{head} — {how}")
+        text
+    }
 }
 
 fn recap_message(s: &BetSettings, snap: &BetSnapshot) -> String {
@@ -359,7 +347,7 @@ pub fn do_create(
 
     if let Some(snap) = app.state::<AppState>().db.bet_snapshot()? {
         let vote_cmd = cmd_name(app, Kind::Vote, "vote");
-        let text = announce_text(announce_messages(&s, &snap, &vote_cmd, &points_name, duration));
+        let text = announce_message(&s, &snap, &vote_cmd, &points_name, duration);
         say(app, s.reply_as, text);
     }
     log(app, format!("Bet ouvert : {question}"));

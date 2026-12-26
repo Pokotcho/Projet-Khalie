@@ -214,10 +214,7 @@ interface BetSettings {
   option_format: string;
   cote_format: string;
   list_separator: string;
-  announce_title: string;
-  announce_options: string;
-  announce_vote: string;
-  announce_time: string;
+  announce: string;
   recap: string;
   recap_empty: string;
   winner_one: string;
@@ -1836,10 +1833,7 @@ const BET_TEXT_FIELDS = [
   ["#bet-option-format", "option_format"],
   ["#bet-cote-format", "cote_format"],
   ["#bet-separator", "list_separator"],
-  ["#bet-msg-title", "announce_title"],
-  ["#bet-msg-options", "announce_options"],
-  ["#bet-msg-vote", "announce_vote"],
-  ["#bet-msg-time", "announce_time"],
+  ["#bet-msg-announce", "announce"],
   ["#bet-msg-recap", "recap"],
   ["#bet-msg-recap-empty", "recap_empty"],
   ["#bet-msg-win-one", "winner_one"],
