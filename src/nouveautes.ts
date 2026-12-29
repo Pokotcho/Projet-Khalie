@@ -14,11 +14,12 @@ interface Entry {
 
 export const CHANGELOG: Entry[] = [
   {
-    version: "0.1.9",
+    version: "0.1.10",
     date: "29 décembre 2026",
     title: "Coucou Layka",
     items: [
       { tag: "nouveau", text: "Ajout de l'interface du deathcounter sur OBS" },
+      { tag: "nouveau", text: "Ajout des alertes pour la wishlist Steam dans l'onglet Evenements" },
       { tag: "ameliore", text: "Meilleur rangement des commandes." },
       { tag: "ameliore", text: "Modification des messages du chat lors de bets (moins de spam)." },
     ],

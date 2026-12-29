@@ -139,4 +139,52 @@
       <button id="throne-test-msg" class="secondary">Envoyer dans le chat</button>
     </div>
   </div>
+
+
+  <div class="card ev-card">
+    <div class="card-head">
+      <div>
+        <h2>Cadeaux Steam</h2>
+        <p class="hint">
+          Un message quand un jeu disparaît de ta liste de souhaits Steam. Elle doit être publique.
+        </p>
+      </div>
+      <label class="switch-row" title="Remerciements Steam actifs">
+        <span>Actif</span>
+        <input type="checkbox" id="steam-enabled" />
+      </label>
+    </div>
+
+    <label class="lab">
+      <span>Profil Steam</span>
+      <input id="steam-profile" maxlength="200" placeholder="Lien de ton profil Steam" />
+    </label>
+    <div class="detail-grid">
+      <div class="lab">
+        <span>Compte qui écrit</span>
+        <select id="steam-reply-as" class="dd-select">
+          <option value="bot">Bot</option>
+          <option value="streamer">Streamer</option>
+        </select>
+      </div>
+      <label class="switch-row opt-row bottom-align">
+        <input type="checkbox" id="steam-only-live" />
+        <span>Seulement quand le stream est en direct</span>
+      </label>
+    </div>
+    <label class="lab">
+      <span>Message</span>
+      <textarea id="steam-message" rows="2" maxlength="500" class="auto-textarea"></textarea>
+      <small class="hint">Champ : <code>[jeu]</code> (le nom du jeu)</small>
+    </label>
+    <div class="card-foot">
+      <button id="steam-save">Enregistrer</button>
+      <span id="steam-status" class="hint"></span>
+    </div>
+
+    <div class="test-box">
+      <button id="steam-test" class="secondary">Envoyer un message de test</button>
+    </div>
+  </div>
+
 </section>

@@ -8,6 +8,7 @@ import { check } from "@tauri-apps/plugin-updater";
 import { showWhatsNew, showWhatsNewIfUpdated } from "./nouveautes";
 import { pollsInit, pollsLoad } from "./pollsUi";
 import { deathcounterInit, deathcounterLoad, type DeathCounterSettings } from "./deathcounterUi";
+import { steamInit, steamLoad, type SteamSettings } from "./steamUi";
 
 import {
   betCardInit,
@@ -144,6 +145,7 @@ interface BotConfig {
   send_limits: SendLimits;
   overlay: OverlaySettings;
   deathcounter: DeathCounterSettings;
+  steam: SteamSettings;
 }
 
 interface LinkSettings {
@@ -1518,6 +1520,7 @@ async function loadEvents() {
   $<HTMLInputElement>("#raid-enabled").checked = config.raid.enabled;
   $<HTMLInputElement>("#raid-min-viewers").value = String(config.raid.min_viewers);
   $<HTMLInputElement>("#raid-delay").value = String(config.raid.delay_secs);
+  steamLoad(config.steam);
 }
 
 // --- Liens ---
@@ -2008,6 +2011,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   pollsInit();
   deathcounterInit();
+  steamInit();
 
   initOverlayEditor();
 

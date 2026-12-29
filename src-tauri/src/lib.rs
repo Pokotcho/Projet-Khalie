@@ -140,6 +140,7 @@ pub fn run() {
             tauri::async_runtime::spawn(bot::overlay::serve(app.handle().clone()));
             tauri::async_runtime::spawn(bot::bets::deadline_loop(app.handle().clone()));
             tauri::async_runtime::spawn(bot::polls::deadline_loop(app.handle().clone()));
+            tauri::async_runtime::spawn(bot::steam::watch_loop(app.handle().clone()));
             bot::redeems::watch_main(app.handle());
             Ok(())
         })
@@ -196,6 +197,8 @@ pub fn run() {
             bot::deathcounter::bot_deathcounter_set_settings,
             bot::deathcounter::bot_deathcounter_default_settings,
             bot::deathcounter::deathcounter_url,
+            bot::steam::bot_steam_save,
+            bot::steam::steam_test_message,
             db::db_list_viewers,
             diagnostics::open_logs_folder
         ])

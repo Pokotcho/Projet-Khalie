@@ -9,6 +9,7 @@ pub mod raid;
 pub mod links;
 pub mod overlay;
 pub mod deathcounter;
+pub mod steam;
 pub mod polls;
 pub mod redeems;
 
@@ -148,6 +149,8 @@ pub struct BotConfig {
     pub overlay: overlay::OverlaySettings, // overlay OBS
     #[serde(default)]
     pub deathcounter: deathcounter::DeathCounterSettings, // overlay OBS du deathcounter
+    #[serde(default)]
+    pub steam: steam::SteamSettings, // remerciements des cadeaux Steam
 }
 
 
@@ -629,6 +632,7 @@ impl Default for BotConfig {
             send_limits: SendLimits::default(),
             overlay: overlay::OverlaySettings::default(), 
             deathcounter: deathcounter::DeathCounterSettings::default(),
+            steam: steam::SteamSettings::default(),
         }
     }
 }
