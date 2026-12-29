@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Deathcounter</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #t {
+    max-width: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<script>
+(function () {
+  "use strict";
+  var el = document.getElementById("t");
+  var lastKey = "";
+  var lastValue = null;
+
+  // Contour : douze ombres pleines autour des lettres (marche dans toutes les versions d'OBS).
+  function outline(size, on) {
+    if (!on) return "none";
+    var r = Math.max(2, Math.round(size / 18));
+    var parts = [];
+    for (var i = 0; i < 12; i++) {
+      var a = (i * Math.PI) / 6;
+      parts.push((Math.cos(a) * r).toFixed(1) + "px " + (Math.sin(a) * r).toFixed(1) + "px 0 #000");
+    }
+    return parts.join(",");
+  }
+
+  function apply(d) {
+    var s = d.settings;
+    var text = String(s.text).split("[compteur]").join(String(d.value));
+    var key = [text, s.color, s.size, s.outline].join("|");
+    if (key !== lastKey) {
+      el.textContent = text;
+      el.style.color = s.color;
+      el.style.fontSize = s.size + "px";
+      el.style.textShadow = outline(s.size, s.outline);
+      lastKey = key;
+    }
+    // Petit rebond quand la valeur change (pas au chargement de la page).
+    if (lastValue !== null && d.value !== lastValue && el.animate) {
+      el.animate(
+        [
+          { transform: "scale(1)" },
+          { transform: "scale(1.3)", offset: 0.35 },
+          { transform: "scale(1)" }
+        ],
+        { duration: 450, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" }
+      );
+    }
+    lastValue = d.value;
+  }
+
+  function tick() {
+    fetch("/deathcounter/state", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(apply)
+      .catch(function () {})
+      .then(function () { setTimeout(tick, 500); });
+  }
+  tick();
+})();
+</script>
+</body>
+</html>

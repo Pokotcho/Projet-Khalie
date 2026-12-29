@@ -193,6 +193,9 @@ pub fn run() {
             bot::overlay::bot_overlay_set_settings,
             bot::overlay::bot_overlay_default_settings,
             bot::overlay::overlay_url,
+            bot::deathcounter::bot_deathcounter_set_settings,
+            bot::deathcounter::bot_deathcounter_default_settings,
+            bot::deathcounter::deathcounter_url,
             db::db_list_viewers,
             diagnostics::open_logs_folder
         ])

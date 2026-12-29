@@ -8,6 +8,7 @@ pub mod bets;
 pub mod raid;
 pub mod links;
 pub mod overlay;
+pub mod deathcounter;
 pub mod polls;
 pub mod redeems;
 
@@ -145,6 +146,8 @@ pub struct BotConfig {
     pub send_limits: SendLimits, // limites d'envoi du bot
     #[serde(default)]
     pub overlay: overlay::OverlaySettings, // overlay OBS
+    #[serde(default)]
+    pub deathcounter: deathcounter::DeathCounterSettings, // overlay OBS du deathcounter
 }
 
 
@@ -625,6 +628,7 @@ impl Default for BotConfig {
             links: LinkSettings::default(),    
             send_limits: SendLimits::default(),
             overlay: overlay::OverlaySettings::default(), 
+            deathcounter: deathcounter::DeathCounterSettings::default(),
         }
     }
 }

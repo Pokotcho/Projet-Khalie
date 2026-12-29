@@ -36,9 +36,9 @@ let current: OverlaySettings | null = null;
 let saveTimer: number | undefined;
 
 // Un champ de couleur : une pastille (sélecteur du système) + le code hexadécimal à taper.
-type ColorField = { box: HTMLElement; get: () => string | null; set: (value: string) => void };
+export type ColorField = { box: HTMLElement; get: () => string | null; set: (value: string) => void };
 
-function colorField(label: string, onChange: () => void): ColorField & { wrap: HTMLElement } {
+export function colorField(label: string, onChange: () => void): ColorField & { wrap: HTMLElement } {
   const wrap = document.createElement("div");
   wrap.className = "lab";
   const name = document.createElement("span");

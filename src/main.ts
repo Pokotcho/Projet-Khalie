@@ -7,6 +7,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { showWhatsNew, showWhatsNewIfUpdated } from "./nouveautes";
 import { pollsInit, pollsLoad } from "./pollsUi";
+import { deathcounterInit, deathcounterLoad, type DeathCounterSettings } from "./deathcounterUi";
 
 import {
   betCardInit,
@@ -142,6 +143,7 @@ interface BotConfig {
   links: LinkSettings;
   send_limits: SendLimits;
   overlay: OverlaySettings;
+  deathcounter: DeathCounterSettings;
 }
 
 interface LinkSettings {
@@ -267,30 +269,34 @@ const MOD_ONLY_KINDS: BotCommand["kind"][] = [
 ];
 // Commandes réservées à la modération : rangées dans l'onglet Modération.
 const MODERATION_KINDS: BotCommand["kind"][] = [
-  "counter_reset", "title", "category", "shoutout", "clip", "give", "take", "permit",
+  "title", "category", "shoutout", "clip", "give", "take", "permit",
 ];
 // Commandes des paris et des sondages : rangées dans l'onglet Jeux.
 const BET_KINDS: BotCommand["kind"][] = [
   "bet", "bet_end", "bet_win", "bet_cancel", "vote", "bet_info",
 ];
 const POLL_KINDS: BotCommand["kind"][] = ["poll", "poll_end", "poll_cancel"];
+// Commandes du deathcounter : rangées dans l'onglet Jeux.
+const DEATH_KINDS: BotCommand["kind"][] = ["counter", "counter_reset"];
 // Commandes d'information sur les points : rangées dans l'onglet Points, avec toutes les commandes payantes.
 const POINTS_KINDS: BotCommand["kind"][] = ["points", "points_list"];
 // Commandes qu'on ne peut pas désactiver (d'autres fonctions en dépendent).
 const ALWAYS_ON_KINDS: BotCommand["kind"][] = ["vote"];
 
 // Onglet où se range une commande.
-type CommandTab = "commands" | "moderation" | "points" | "bets" | "polls";
+type CommandTab = "commands" | "moderation" | "points" | "bets" | "polls" | "deathcounter";
 const commandTab = (c: BotCommand): CommandTab =>
   BET_KINDS.includes(c.kind)
     ? "bets"
     : POLL_KINDS.includes(c.kind)
       ? "polls"
-      : MODERATION_KINDS.includes(c.kind)
-        ? "moderation"
-        : POINTS_KINDS.includes(c.kind) || c.cost > 0
-          ? "points"
-          : "commands";
+      : DEATH_KINDS.includes(c.kind)
+        ? "deathcounter"
+        : MODERATION_KINDS.includes(c.kind)
+          ? "moderation"
+          : POINTS_KINDS.includes(c.kind) || c.cost > 0
+            ? "points"
+            : "commands";
 
 
 const KIND_HINT: Partial<Record<BotCommand["kind"], string>> = {
@@ -908,7 +914,6 @@ function mountCommands(
 async function loadCommands() {
   const config = await invoke<BotConfig>("bot_get_state");
   $<HTMLInputElement>("#bot-enabled").checked = config.enabled;
-  $("#counter-value").textContent = String(config.counter);
 
   const list = $("#commands-list");
   mountCommands(
@@ -950,6 +955,12 @@ async function loadGameCommands() {
     $("#polls-commands-list"),
     config.commands.filter((c) => commandTab(c) === "polls"),
     "#polls-commands-status",
+    false,
+  );
+  mountCommands(
+    $("#death-commands-list"),
+    config.commands.filter((c) => commandTab(c) === "deathcounter"),
+    "#death-commands-status",
     false,
   );
 }
@@ -1823,6 +1834,7 @@ async function loadBets() {
   betCardSetColors(config.overlay.bar_colors);
   renderBet(await invoke<BetSnapshot | null>("bet_get_state"), true);
   await pollsLoad(config.polls.vote_duration);
+  deathcounterLoad(config.deathcounter, config.counter);
 }
 
 // Champs de texte des réglages : [sélecteur, nom du réglage]
@@ -1995,6 +2007,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   pollsInit();
+  deathcounterInit();
 
   initOverlayEditor();
 

@@ -284,6 +284,16 @@ async fn handle(app: AppHandle, mut sock: TcpStream) {
                 "application/json; charset=utf-8",
                 state_json(&app).as_bytes(),
             ),
+            "/deathcounter" => response(
+                "200 OK",
+                "text/html; charset=utf-8",
+                super::deathcounter::PAGE.as_bytes(),
+            ),
+            "/deathcounter/state" => response(
+                "200 OK",
+                "application/json; charset=utf-8",
+                super::deathcounter::state_json(&app).as_bytes(),
+            ),
             _ => response("404 Not Found", "text/plain; charset=utf-8", b"Introuvable"),
         },
         Some(_) => response(

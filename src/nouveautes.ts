@@ -14,11 +14,11 @@ interface Entry {
 
 export const CHANGELOG: Entry[] = [
   {
-    version: "0.1.8",
-    date: "26 décembre 2026",
+    version: "0.1.9",
+    date: "29 décembre 2026",
     title: "Coucou Layka",
     items: [
-      { tag: "nouveau", text: "Un temps pour voter : le bet se ferme tout seul à la fin du décompte (commande « !bet 90s Question ; A ; B »)." },
+      { tag: "nouveau", text: "Ajout de l'interface du deathcounter sur OBS" },
       { tag: "ameliore", text: "Meilleur rangement des commandes." },
       { tag: "ameliore", text: "Modification des messages du chat lors de bets (moins de spam)." },
     ],
