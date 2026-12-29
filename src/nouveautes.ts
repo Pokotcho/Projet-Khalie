@@ -20,6 +20,7 @@ export const CHANGELOG: Entry[] = [
     items: [
       { tag: "nouveau", text: "Ajout de l'interface du deathcounter sur OBS" },
       { tag: "nouveau", text: "Ajout des alertes pour la wishlist Steam dans l'onglet Evenements" },
+      { tag: "ameliore", text: "Rework de la page de jeux" },
       { tag: "ameliore", text: "Meilleur rangement des commandes." },
       { tag: "ameliore", text: "Modification des messages du chat lors de bets (moins de spam)." },
     ],

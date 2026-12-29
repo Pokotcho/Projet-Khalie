@@ -1,4 +1,5 @@
-// Éditeur de l'overlay OBS (onglet Jeux > Paris) : aperçu en direct, réglages, lien OBS.
+// Éditeur de l'overlay OBS (onglet Jeux > Paris) : réglages, aperçu en direct, lien OBS.
+// L'aperçu est la vraie page de l'overlay, dans un cadre : on lui envoie les réglages et l'étape à rejouer.
 // Chaque changement est enregistré (après une courte pause) et s'applique tout de suite dans OBS.
 import { invoke } from "@tauri-apps/api/core";
 
@@ -8,23 +9,19 @@ export interface OverlaySettings {
   enter_secs: number;
   curve: "bounce" | "linear" | "accelerate";
   hide_after_secs: number;
+  hide_closed_secs: number;
   bar_colors: string[];
   bg_color: string;
   bg_opacity: number;
   text_color: string;
   track_color: string;
   show_odds: boolean;
+  effects: boolean;
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const BAR_COUNT = 6;
 const BAR_LABELS = ["A", "B", "C", "D", "E", "F"];
-const EASING: Record<OverlaySettings["curve"], string> = {
-  bounce: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-  linear: "linear",
-  accelerate: "cubic-bezier(0.5, 0, 1, 0.6)",
-};
-
 const el = <T extends HTMLElement>(selector: string): T => {
   const found = document.querySelector<T>(selector);
   if (!found) throw new Error(`Élément introuvable : ${selector}`);
@@ -121,53 +118,60 @@ function readForm(): OverlaySettings | null {
     enter_secs: Number(el<HTMLInputElement>("#ov-enter").value),
     curve: el<HTMLInputElement>("#ov-curve").value as OverlaySettings["curve"],
     hide_after_secs: Math.max(0, Math.round(Number(el<HTMLInputElement>("#ov-hide").value) || 0)),
+    hide_closed_secs: Math.max(0, Math.round(Number(el<HTMLInputElement>("#ov-hide-closed").value) || 0)),
     bar_colors: bars as string[],
     bg_color: bg,
     bg_opacity: Number(el<HTMLInputElement>("#ov-bg-opacity").value),
     text_color: text,
     track_color: track,
     show_odds: el<HTMLInputElement>("#ov-odds").checked,
+    effects: el<HTMLInputElement>("#ov-effects").checked,
   };
 }
 
-function rgba(hex: string, opacityPercent: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacityPercent / 100})`;
+// --- Aperçu : la page de l'overlay dans un cadre ---
+
+let frame: HTMLIFrameElement | null = null;
+let frameOrigin = "";
+let frameReady = false;
+let previewKind: "bet" | "poll" = "bet";
+let replayTimer: number | undefined;
+
+function post(message: Record<string, unknown>) {
+  if (!frame?.contentWindow || !frameOrigin) return;
+  frame.contentWindow.postMessage({ khalie: "overlay-preview", ...message }, frameOrigin);
 }
 
-// Met l'aperçu à jour. `replay` relance l'animation d'entrée.
-function renderPreview(s: OverlaySettings, replay: boolean) {
-  const block = el("#ov-block");
-  block.style.background = rgba(s.bg_color, s.bg_opacity);
-  block.style.color = s.text_color;
-  // Plus le bloc est large dans OBS, plus le texte y paraît petit : l'aperçu en tient compte.
-  block.style.fontSize = `${Math.max(9, Math.min(22, (15 * 640) / s.width))}px`;
-  block.querySelectorAll<HTMLElement>(".ov-track").forEach((t) => (t.style.background = s.track_color));
-  block.querySelectorAll<HTMLElement>(".ov-odds").forEach((o) => (o.hidden = !s.show_odds));
-  block.querySelectorAll<HTMLElement>(".ov-fill").forEach((fill, i) => {
-    fill.style.background = s.bar_colors[i] ?? s.bar_colors[0];
-  });
-  if (replay) playEntrance(s);
-  else setWidths(true);
+function sendSettings(s: OverlaySettings) {
+  if (frameReady) post({ cmd: "settings", settings: s });
 }
 
-function setWidths(show: boolean) {
-  el("#ov-block")
-    .querySelectorAll<HTMLElement>(".ov-fill")
-    .forEach((fill) => (fill.style.width = show ? `${fill.dataset.w}%` : "0%"));
+// Rejoue une étape dans l'aperçu : enter, vote, closed, won, cancelled, exit, return ou full.
+function play(name: string) {
+  if (frameReady) post({ cmd: "scenario", name, kind: previewKind });
 }
 
-function playEntrance(s: OverlaySettings) {
-  const fills = el("#ov-block").querySelectorAll<HTMLElement>(".ov-fill");
-  fills.forEach((f) => (f.style.transition = "none"));
-  setWidths(false);
-  void el("#ov-block").offsetWidth; // applique l'état de départ avant d'animer
-  fills.forEach((f) => (f.style.transition = `width ${s.enter_secs}s ${EASING[s.curve]}`));
-  setWidths(true);
+// Premier affichage de la fenêtre : on charge l'aperçu ; ensuite on rejoue simplement l'ouverture.
+async function openPreview() {
+  if (!frame) return;
+  if (!frame.getAttribute("src")) {
+    try {
+      const url = await invoke<string>("overlay_url");
+      frameOrigin = new URL(url).origin;
+      frame.src = `${url}?preview`;
+    } catch (e) {
+      status(`Aperçu impossible : ${e}`);
+    }
+    return;
+  }
+  const s = readForm();
+  if (s) sendSettings(s);
+  play("enter");
 }
 
 function showValues() {
-  el("#ov-enter-val").textContent = Number(el<HTMLInputElement>("#ov-enter").value).toFixed(1);
+  const secs = Number(el<HTMLInputElement>("#ov-enter").value);
+  el("#ov-enter-val").textContent = secs === 0 ? "aucune" : `${secs.toFixed(1).replace(".", ",")} s`;
   el("#ov-bg-opacity-val").textContent = el<HTMLInputElement>("#ov-bg-opacity").value;
 }
 
@@ -181,15 +185,19 @@ async function save(s: OverlaySettings) {
   }
 }
 
-// Appelé à chaque changement du formulaire.
-function changed(replay: boolean) {
+// Appelé à chaque changement du formulaire. `replay` : étape à rejouer dans l'aperçu après une courte pause.
+function changed(replay?: string) {
   showValues();
   const s = readForm();
   if (!s) {
     status("Code couleur incomplet : le dernier réglage valide reste appliqué.");
     return;
   }
-  renderPreview(s, replay);
+  sendSettings(s);
+  if (replay) {
+    clearTimeout(replayTimer);
+    replayTimer = window.setTimeout(() => play(replay), 300);
+  }
   status("Enregistrement…");
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void save(s), 350);
@@ -206,15 +214,17 @@ export function fillOverlayEditor(s: OverlaySettings) {
   el<HTMLInputElement>("#ov-enter").value = String(s.enter_secs);
   el<HTMLInputElement>("#ov-curve").value = s.curve;
   el<HTMLInputElement>("#ov-hide").value = String(s.hide_after_secs);
+  el<HTMLInputElement>("#ov-hide-closed").value = String(s.hide_closed_secs);
   el<HTMLInputElement>("#ov-bg-opacity").value = String(s.bg_opacity);
   el<HTMLInputElement>("#ov-odds").checked = s.show_odds;
+  el<HTMLInputElement>("#ov-effects").checked = s.effects;
   showValues();
-  renderPreview(s, true);
+  sendSettings(s);
 }
 
 // À appeler une fois, après l'insertion des vues et la transformation des listes (upgradeSelects).
 export function initOverlayEditor() {
-  const onChange = () => changed(false);
+  const onChange = () => changed();
 
   const barBox = el("#ov-bar-colors");
   for (let i = 0; i < BAR_COUNT; i++) {
@@ -229,17 +239,40 @@ export function initOverlayEditor() {
     namedFields[key] = field;
   }
 
-  // Les changements de durée ou de courbe rejouent l'animation pour la voir tout de suite.
-  el("#ov-enter").addEventListener("input", () => changed(true));
-  el("#ov-curve").addEventListener("change", () => changed(true));
-  for (const id of ["#ov-width", "#ov-hide", "#ov-bg-opacity", "#ov-odds"]) {
+  // Durée, mouvement : on rejoue l'ouverture pour voir tout de suite ; les confettis : le résultat.
+  el("#ov-enter").addEventListener("input", () => changed("enter"));
+  el("#ov-curve").addEventListener("change", () => changed("enter"));
+  el("#ov-effects").addEventListener("change", () => changed("won"));
+  for (const id of ["#ov-width", "#ov-hide", "#ov-hide-closed", "#ov-bg-opacity", "#ov-odds"]) {
     el(id).addEventListener("input", onChange);
   }
 
-  el("#ov-replay").addEventListener("click", () => {
-    const s = readForm();
-    if (s) playEntrance(s);
+  // Aperçu : cadre, boutons d'étapes, choix pari / sondage.
+  frame = el<HTMLIFrameElement>("#ov-frame");
+  window.addEventListener("message", (e) => {
+    if (e.source !== frame?.contentWindow || e.origin !== frameOrigin) return;
+    const data = e.data as { khalie?: string; cmd?: string } | null;
+    if (data?.khalie !== "overlay-preview" || data.cmd !== "ready") return;
+    frameReady = true;
+    const s = readForm() ?? current;
+    if (s) sendSettings(s);
   });
+  document.querySelectorAll('[data-opens="overlay-modal"]').forEach((button) =>
+    button.addEventListener("click", () => void openPreview()),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-pv]").forEach((button) =>
+    button.addEventListener("click", () => play(button.dataset.pv ?? "enter")),
+  );
+  const kindButtons = document.querySelectorAll<HTMLButtonElement>("[data-pv-kind]");
+  kindButtons.forEach((button) =>
+    button.addEventListener("click", () => {
+      previewKind = button.dataset.pvKind === "poll" ? "poll" : "bet";
+      kindButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+      // Un sondage n'a pas de « fin des votes » : il passe directement au résultat.
+      el<HTMLButtonElement>('[data-pv="closed"]').disabled = previewKind === "poll";
+      play("enter");
+    }),
+  );
 
   el("#ov-reset").addEventListener("click", async () => {
     try {
@@ -248,21 +281,30 @@ export function initOverlayEditor() {
       const next = { ...defaults, port: current?.port ?? defaults.port };
       fillOverlayEditor(next);
       await save(next);
+      play("enter");
       status("Valeurs par défaut appliquées dans OBS");
     } catch (e) {
       status(`Erreur : ${e}`);
     }
   });
 
+  // Le bouton de copie est dans la carte « Configuration », hors de la fenêtre.
+  const copyStatus = el("#ov-copy-status");
+  let copyTimer: number | undefined;
+  const say = (text: string) => {
+    copyStatus.textContent = text;
+    clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => (copyStatus.textContent = ""), 6000);
+  };
   el("#ov-copy").addEventListener("click", async () => {
+    const url = await invoke<string>("overlay_url").catch(() => "");
+    if (!url) return say("Adresse introuvable : le serveur de l'overlay n'est pas démarré.");
     try {
-      const url = await invoke<string>("overlay_url");
       await navigator.clipboard.writeText(url);
-      status(`Lien copié : ${url}`);
-    } catch (e) {
+      say(`Lien copié : ${url}`);
+    } catch {
       // Copie refusée : on affiche au moins l'adresse, à recopier à la main.
-      const url = await invoke<string>("overlay_url").catch(() => "");
-      status(url ? `Copie impossible. Adresse à coller dans OBS : ${url}` : `Erreur : ${e}`);
+      say(`Copie impossible. Adresse à coller dans OBS : ${url}`);
     }
   });
 }

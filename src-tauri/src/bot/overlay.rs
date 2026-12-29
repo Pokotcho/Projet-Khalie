@@ -40,12 +40,14 @@ pub struct OverlaySettings {
     pub enter_secs: f64, // durée de l'animation d'entrée (0 à 3 s)
     pub curve: Curve,    // courbe de cette animation
     pub hide_after_secs: u32, // le résultat reste affiché ce temps après la fin (0 = jusqu'au prochain bet)
+    pub hide_closed_secs: u32, // à la fin des votes, l'overlay reste ce temps puis disparaît jusqu'au résultat (0 = tout de suite)
     pub bar_colors: Vec<String>, // couleur de chaque réponse (A, B, C…), au format #RRGGBB
     pub bg_color: String,     // fond du bloc
     pub bg_opacity: u32,      // opacité du fond, de 0 à 100
     pub text_color: String,   // texte
     pub track_color: String,  // rail derrière les barres
     pub show_odds: bool,      // afficher les cotes
+    pub effects: bool, // confettis et secousses
 }
 
 impl Default for OverlaySettings {
@@ -56,6 +58,7 @@ impl Default for OverlaySettings {
             enter_secs: 0.6,
             curve: Curve::Bounce,
             hide_after_secs: 20,
+            hide_closed_secs: 5,
             bar_colors: [
                 "#B79CFF", "#D9BC8A", "#7FE0A0", "#8EC9FF", "#FF8A8A", "#E6E1F2",
             ]
@@ -67,6 +70,7 @@ impl Default for OverlaySettings {
             text_color: "#EFEDF6".into(),
             track_color: "#2A1D4D".into(),
             show_odds: true,
+            effects: true,
         }
     }
 }
@@ -90,6 +94,11 @@ fn validate(mut s: OverlaySettings) -> Result<OverlaySettings, String> {
     if s.hide_after_secs > 600 {
         return Err(
             "Le temps d'affichage du résultat doit être compris entre 0 et 600 secondes.".into(),
+        );
+    }
+    if s.hide_closed_secs > 600 {
+        return Err(
+            "Le temps d'affichage après la fin des votes doit être compris entre 0 et 600 secondes.".into(),
         );
     }
     if s.bg_opacity > 100 {
@@ -125,6 +134,7 @@ struct Inner {
     rev: u64,                      // augmente à chaque changement du bet
     snapshot: Option<BetSnapshot>, // dernier état connu
     ended_at: Option<Instant>,     // moment où le bet s'est terminé (pendant cette exécution)
+    closed_at: Option<Instant>,    // moment où les votes se sont terminés (bet en attente du gagnant)
     kind: String,      // "bet" ou "poll" : ce que montre l'overlay
     winning: Vec<i64>, // sondage terminé : réponse(s) en tête
     outcome: Option<(i64, BetOutcome)>, // résultat du dernier bet résolu (id du bet, gagnants)
@@ -165,17 +175,38 @@ pub fn update(app: &AppHandle, snap: &BetSnapshot, kind: &str, winning: Vec<i64>
     } else if was_live {
         inner.ended_at = Some(Instant::now());
     }
+    let was_closed = inner
+        .snapshot
+        .as_ref()
+        .map(|p| p.id == snap.id && p.status == "closed")
+        .unwrap_or(false);
+    if snap.status != "closed" {
+        inner.closed_at = None;
+    } else if !was_closed {
+        inner.closed_at = Some(Instant::now());
+    }
     inner.snapshot = Some(snap.clone());
     inner.kind = kind.to_string();
     inner.winning = winning;
     inner.rev += 1;
 }
 
-// L'overlay est-il affiché ? Pendant le bet : oui. Après : seulement pendant `hide_after_secs`
-// (0 = jusqu'au prochain bet). Un bet déjà terminé quand l'application démarre n'est pas affiché.
-fn visible(status: &str, ended_secs: Option<f64>, hide_after_secs: u32) -> bool {
+// L'overlay est-il affiché ?
+// - Votes ouverts : oui.
+// - Votes terminés (on attend le gagnant) : seulement pendant `hide_closed_secs`, puis il disparaît
+//   (0 = tout de suite).
+// - Résultat ou annulation : il réapparaît pendant `hide_after_secs` (0 = jusqu'au prochain bet).
+// Un bet déjà terminé quand l'application démarre n'est pas affiché.
+fn visible(
+    status: &str,
+    closed_secs: Option<f64>,
+    ended_secs: Option<f64>,
+    hide_closed_secs: u32,
+    hide_after_secs: u32,
+) -> bool {
     match status {
-        "open" | "closed" => true,
+        "open" => true,
+        "closed" => closed_secs.map(|c| c < hide_closed_secs as f64).unwrap_or(true),
         "resolved" | "cancelled" => match ended_secs {
             None => false,
             Some(_) if hide_after_secs == 0 => true,
@@ -191,7 +222,7 @@ fn state_json(app: &AppHandle) -> String {
         let config = state.bot.config.read().unwrap();
         (config.overlay.clone(), config.points.name.clone())
     };
-    let (rev, snapshot, ended, outcome, kind, winning) = {
+    let (rev, snapshot, ended, closed, outcome, kind, winning) = {
         let inner = state.bot.overlay.inner.lock().unwrap();
         let id = inner.snapshot.as_ref().map(|s| s.id);
         let outcome = inner
@@ -203,6 +234,7 @@ fn state_json(app: &AppHandle) -> String {
             inner.rev,
             inner.snapshot.clone(),
             inner.ended_at.map(|t| t.elapsed().as_secs_f64()),
+            inner.closed_at.map(|t| t.elapsed().as_secs_f64()),
             outcome,
             if inner.kind.is_empty() { "bet".to_string() } else { inner.kind.clone() },
             inner.winning.clone(),
@@ -211,11 +243,20 @@ fn state_json(app: &AppHandle) -> String {
     };
     let shown = snapshot
         .as_ref()
-        .map(|s| visible(&s.status, ended, settings.hide_after_secs))
+        .map(|s| {
+            visible(
+                &s.status,
+                closed,
+                ended,
+                settings.hide_closed_secs,
+                settings.hide_after_secs,
+            )
+        })
         .unwrap_or(false);
     serde_json::json!({
         "rev": rev,
         "visible": shown,
+        "ended_secs": ended,
         "bet": snapshot,
         "outcome": outcome,
         "kind": kind,

@@ -66,215 +66,22 @@
         </div>
       </div>
 
-      <!-- Overlay OBS : aperçu à gauche, réglages à droite -->
-      <div class="card ev-card" id="overlay-card">
-        <div class="card-head">
-          <div>
-            <h2>Overlay OBS</h2>
-            <p class="hint">
-              Ce que les viewers voient à l'écran. Chaque changement s'applique tout de suite dans OBS.
-              Dans OBS : source « Navigateur », avec ce lien, de la même largeur que le bloc.
-            </p>
-          </div>
-          <button id="ov-copy">Copier le lien OBS</button>
-        </div>
-
-        <div class="ov-layout">
-          <div class="ov-stage dots">
-            <div class="ov-block" id="ov-block">
-              <div class="ov-title">Le boss tombe-t-il avant 20 h ?</div>
-              <div class="ov-row">
-                <span class="ov-name">A) Oui</span>
-                <div class="ov-track"><div class="ov-fill" data-w="52"></div></div>
-                <span class="ov-odds">1,9</span>
-              </div>
-              <div class="ov-row">
-                <span class="ov-name">B) Non</span>
-                <div class="ov-track"><div class="ov-fill" data-w="31"></div></div>
-                <span class="ov-odds">3,2</span>
-              </div>
-              <div class="ov-row">
-                <span class="ov-name">C) Peut-être</span>
-                <div class="ov-track"><div class="ov-fill" data-w="17"></div></div>
-                <span class="ov-odds">5,9</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="ov-props">
-            <div class="group-title">Couleurs des réponses</div>
-            <div id="ov-bar-colors" class="color-grid"></div>
-
-            <div class="group-title">Bloc</div>
-            <div class="color-grid">
-              <div class="lab" data-color="bg_color"><span>Fond</span></div>
-              <div class="lab" data-color="track_color"><span>Rail des barres</span></div>
-              <div class="lab" data-color="text_color"><span>Texte</span></div>
-            </div>
-            <label class="lab">
-              <span>Opacité du fond : <b id="ov-bg-opacity-val"></b> %</span>
-              <input type="range" id="ov-bg-opacity" min="0" max="100" step="1" />
-            </label>
-
-            <div class="group-title">Animation et affichage</div>
-            <label class="lab">
-              <span>Durée d'entrée : <b id="ov-enter-val"></b> s</span>
-              <input type="range" id="ov-enter" min="0" max="3" step="0.1" />
-            </label>
-            <div class="detail-grid">
-              <div class="lab">
-                <span>Courbe</span>
-                <select id="ov-curve" class="dd-select">
-                  <option value="bounce">Rebond doux</option>
-                  <option value="linear">Linéaire</option>
-                  <option value="accelerate">Accélération</option>
-                </select>
-              </div>
-              <label class="lab">
-                <span>Largeur du bloc (px)</span>
-                <input type="number" id="ov-width" min="300" max="1920" step="10" />
-              </label>
-              <label class="lab">
-                <span>Masquer après (s, 0 = jamais)</span>
-                <input type="number" id="ov-hide" min="0" max="3600" />
-              </label>
-            </div>
-            <label class="switch-row opt-row">
-              <input type="checkbox" id="ov-odds" />
-              <span>Afficher les cotes</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="card-foot">
-          <button id="ov-replay" class="secondary">Rejouer l'animation</button>
-          <button id="ov-reset" class="secondary">Valeurs par défaut</button>
-          <span id="ov-status" class="hint"></span>
-        </div>
-      </div>
-
+      <!-- Configuration : le lien OBS et trois fenêtres ouvertes par des boutons (déplacées dans <body> au démarrage) -->
       <div class="card ev-card">
         <div class="card-head">
-          <div>
-            <h2>Réglages des paris</h2>
-            <p class="hint">
-              Les commandes (!bet, !betfin, !betgagnant, !betannuler, !vote, !mise) se règlent dans la
-              liste « Commandes liées aux points » de l'onglet Points. Le streamer ne peut pas miser.
-            </p>
+          <h2>Configuration</h2>
+          <button type="button" class="info-btn" data-info="info-ov-obs" aria-label="Informations" title="Informations" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg></button>
+          <div class="head-btns">
+            <button type="button" id="ov-copy">Copier le lien OBS</button>
+            <button type="button" class="secondary" data-opens="overlay-modal">Overlay OBS</button>
+            <button type="button" class="secondary" data-opens="bet-settings-modal">Réglages</button>
+            <button type="button" class="secondary" data-opens="bet-messages-modal">Messages</button>
           </div>
         </div>
-        <div class="detail-grid three">
-          <label class="lab">
-            <span>Mise minimale</span>
-            <input type="number" id="bet-min-stake" min="1" max="1000000" />
-          </label>
-          <label class="lab">
-            <span>Durée des votes (s, 0 = sans limite)</span>
-            <input type="number" id="bet-vote-duration" min="0" max="3600" />
-          </label>
-          <div class="lab">
-            <span>Compte qui écrit</span>
-            <select id="bet-reply-as" class="dd-select">
-              <option value="bot">Bot</option>
-              <option value="streamer">Streamer</option>
-            </select>
-          </div>
-          <label class="switch-row opt-row bottom-align">
-            <input type="checkbox" id="bet-mods-vote" />
-            <span>Les modérateurs peuvent voter</span>
-          </label>
+        <div id="info-ov-obs" class="info-pop" hidden>
+          <p class="hint">Dans OBS, ajoute une source « Navigateur » et colle le lien copié. Prends 640 de largeur pour la taille de base : tu peux ensuite agrandir ou réduire la source, le bloc suit.</p>
         </div>
-        <div class="card-foot">
-          <button id="bet-save">Enregistrer</button>
-          <span id="bet-settings-status" class="hint"></span>
-        </div>
-      </div>
-
-      <!-- Messages : un groupe à la fois pour ne pas prendre de place -->
-      <div class="card ev-card">
-        <div class="card-head">
-          <div>
-            <h2>Messages du pari</h2>
-            <p class="hint">
-              Un message Twitch tient sur une seule ligne. Évite les suites de caractères qui forment
-              une émote Twitch (par exemple « B) » ou « :) »).
-            </p>
-          </div>
-        </div>
-
-        <div class="subtabs-host" id="bet-messages-host">
-          <div class="subpanel" data-title="Annonce">
-            <div class="msg-grid">
-              <label class="lab">
-                <span>Message de lancement</span>
-                <textarea id="bet-msg-announce" rows="3" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">
-                  Champs : <code>[objet]</code>, <code>[commande_vote]</code>,
-                  <code>[mise_min]</code>, <code>[points]</code>, <code>[duree]</code>. Ce qui est entre
-                  <code>{</code> et <code>}</code> n'apparaît que si les votes ont une durée.
-                </small>
-              </label>
-            </div>
-          </div>
-
-          <div class="subpanel" data-title="Fin des votes">
-            <div class="msg-grid">
-              <label class="lab">
-                <span>Récapitulatif</span>
-                <textarea id="bet-msg-recap" rows="2" maxlength="500" class="auto-textarea"></textarea>
-                <small class="hint">Champs : <code>[cotes]</code>, <code>[objet]</code>, <code>[total]</code> (cagnotte)</small>
-              </label>
-              <label class="lab">
-                <span>Sans aucun vote</span>
-                <textarea id="bet-msg-recap-empty" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-            </div>
-          </div>
-
-          <div class="subpanel" data-title="Gagnants">
-            <p class="hint">
-              Champs : <code>[total]</code>, <code>[points]</code>, <code>[gagnant]</code> (le plus gros
-              parieur), <code>[second]</code>, <code>[autres]</code> (nombre d'autres gagnants),
-              <code>[lettre]</code>, <code>[reponse]</code> (la réponse gagnante), <code>[objet]</code>
-            </p>
-            <div class="msg-grid">
-              <label class="lab">
-                <span>Un seul gagnant</span>
-                <textarea id="bet-msg-win-one" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-              <label class="lab">
-                <span>Deux gagnants</span>
-                <textarea id="bet-msg-win-two" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-              <label class="lab">
-                <span>Plus de deux gagnants</span>
-                <textarea id="bet-msg-win-many" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-              <label class="lab">
-                <span>Personne sur la bonne réponse (tout est rendu)</span>
-                <textarea id="bet-msg-refunded" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-              <label class="lab">
-                <span>Pari terminé sans aucun vote</span>
-                <textarea id="bet-msg-none" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              </label>
-            </div>
-          </div>
-
-          <div class="subpanel" data-title="Annulation">
-            <label class="lab">
-              <span>Pari annulé</span>
-              <textarea id="bet-msg-cancelled" rows="2" maxlength="500" class="auto-textarea"></textarea>
-              <small class="hint">Champs : <code>[total]</code> (points rendus), <code>[points]</code>, <code>[objet]</code></small>
-            </label>
-          </div>
-        </div>
-
-        <div class="card-foot">
-          <button id="bet-save-messages">Enregistrer</button>
-          <button id="bet-reset-messages" class="secondary">Remettre les messages par défaut</button>
-          <span id="bet-messages-status" class="hint"></span>
-        </div>
+        <p id="ov-copy-status" class="hint"></p>
       </div>
 
       <div class="card">
@@ -282,6 +89,230 @@
         <p id="bets-commands-status" class="hint"></p>
       </div>
       <div id="bets-commands-list">
+      </div>
+
+      <div id="info-ov-anim" class="info-pop" hidden>
+        <p class="hint">La durée règle la vitesse de toutes les animations : ouverture, fin des votes, résultat et disparition. À 0, il n'y en a plus du tout. Le mouvement change la façon d'arriver : avec rebond, régulier ou en accélérant.</p>
+      </div>
+      <div id="info-ov-show" class="info-pop" hidden>
+        <p class="hint">À la fin des votes, le bloc reste affiché ce temps (0 = il disparaît tout de suite), puis il revient avec le gagnant ou l'annulation. Il reste alors le temps du second réglage (0 = jusqu'au prochain pari).</p>
+      </div>
+
+      <div id="overlay-modal" class="modal-backdrop" data-panel hidden>
+        <div class="modal xwide ev-card" role="dialog" aria-modal="true" aria-labelledby="overlay-modal-title">
+          <div class="card-head">
+            <h2 id="overlay-modal-title">Overlay OBS</h2>
+            <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+          </div>
+
+          <div class="ov-layout">
+            <div class="ov-left">
+              <div class="ov-stage dots">
+                <iframe id="ov-frame" class="ov-frame" title="Aperçu de l'overlay" tabindex="-1"></iframe>
+              </div>
+              <div class="pv-bar">
+                <div class="pv-kind" role="group" aria-label="Type d'aperçu">
+                  <button type="button" data-pv-kind="bet" aria-pressed="true">Pari</button>
+                  <button type="button" data-pv-kind="poll" aria-pressed="false">Sondage</button>
+                </div>
+                <button type="button" class="btn-small" data-pv="full" title="Joue toute la vie d'un pari">Tout jouer</button>
+                <button type="button" class="btn-small" data-pv="enter">Ouverture</button>
+                <button type="button" class="btn-small" data-pv="vote">Mise</button>
+                <button type="button" class="btn-small" data-pv="closed">Fin des votes</button>
+                <button type="button" class="btn-small" data-pv="won">Gagnant</button>
+                <button type="button" class="btn-small" data-pv="cancelled">Annulé</button>
+                <button type="button" class="btn-small" data-pv="exit">Disparition</button>
+                <button type="button" class="btn-small" data-pv="return">Retour du résultat</button>
+              </div>
+            </div>
+
+            <div class="ov-props">
+              <div class="group-title">Apparence</div>
+              <div class="detail-grid">
+                <label class="lab">
+                  <span>Largeur du bloc (px)</span>
+                  <input type="number" id="ov-width" min="320" max="1200" step="10" />
+                </label>
+                <label class="switch-row opt-row">
+                  <input type="checkbox" id="ov-odds" />
+                  <span>Afficher les cotes</span>
+                </label>
+              </div>
+              <div class="color-grid">
+                <div class="lab" data-color="bg_color"><span>Fond</span></div>
+                <div class="lab" data-color="track_color"><span>Rail des barres</span></div>
+                <div class="lab" data-color="text_color"><span>Texte</span></div>
+              </div>
+              <label class="lab">
+                <span>Opacité du fond : <b id="ov-bg-opacity-val"></b> %</span>
+                <input type="range" id="ov-bg-opacity" min="0" max="100" step="1" />
+              </label>
+
+              <div class="group-title">Couleurs des réponses</div>
+              <div id="ov-bar-colors" class="color-grid"></div>
+
+              <div class="group-title">Animations <button type="button" class="info-btn" data-info="info-ov-anim" aria-label="Informations" title="Informations" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg></button></div>
+              <label class="lab">
+                <span>Durée des animations : <b id="ov-enter-val"></b></span>
+                <input type="range" id="ov-enter" min="0" max="3" step="0.1" />
+              </label>
+              <div class="detail-grid">
+                <div class="lab">
+                  <span>Mouvement</span>
+                  <select id="ov-curve" class="dd-select">
+                    <option value="bounce">Rebond</option>
+                    <option value="linear">Régulier</option>
+                    <option value="accelerate">Accéléré</option>
+                  </select>
+                </div>
+                <label class="switch-row opt-row">
+                  <input type="checkbox" id="ov-effects" />
+                  <span>Confettis et secousses</span>
+                </label>
+              </div>
+
+              <div class="group-title">Affichage dans OBS <button type="button" class="info-btn" data-info="info-ov-show" aria-label="Informations" title="Informations" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 7.6v.01"></path></svg></button></div>
+              <div class="detail-grid">
+                <label class="lab">
+                  <span>Après la fin des votes (s)</span>
+                  <input type="number" id="ov-hide-closed" min="0" max="600" />
+                </label>
+                <label class="lab">
+                  <span>Après le résultat (s)</span>
+                  <input type="number" id="ov-hide" min="0" max="600" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-foot">
+            <button id="ov-reset" class="secondary">Valeurs par défaut</button>
+            <span id="ov-status" class="hint"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="bet-settings-modal" class="modal-backdrop" data-panel hidden>
+        <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="bet-settings-modal-title">
+          <div class="card-head">
+            <div>
+              <h2 id="bet-settings-modal-title">Réglages des paris</h2>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+          </div>
+
+          <div class="detail-grid three">
+            <label class="lab">
+              <span>Mise minimale</span>
+              <input type="number" id="bet-min-stake" min="1" max="1000000" />
+            </label>
+            <label class="lab">
+              <span>Durée des votes (s, 0 = sans limite)</span>
+              <input type="number" id="bet-vote-duration" min="0" max="3600" />
+            </label>
+            <div class="lab">
+              <span>Compte qui écrit</span>
+              <select id="bet-reply-as" class="dd-select">
+                <option value="bot">Bot</option>
+                <option value="streamer">Streamer</option>
+              </select>
+            </div>
+            <label class="switch-row opt-row bottom-align">
+              <input type="checkbox" id="bet-mods-vote" />
+              <span>Les modérateurs peuvent voter</span>
+            </label>
+          </div>
+          <div class="card-foot">
+            <button id="bet-save">Enregistrer</button>
+            <span id="bet-settings-status" class="hint"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="bet-messages-modal" class="modal-backdrop" data-panel hidden>
+        <div class="modal wide ev-card" role="dialog" aria-modal="true" aria-labelledby="bet-messages-modal-title">
+          <div class="card-head">
+            <div>
+              <h2 id="bet-messages-modal-title">Messages du pari</h2>
+              <p class="hint">Un message Twitch tient sur une seule ligne. Évite les suites de caractères qui forment une émote Twitch (par exemple « B) » ou « :) »).</p>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Fermer" title="Fermer">×</button>
+          </div>
+
+          <div class="subtabs-host" id="bet-messages-host">
+            <div class="subpanel" data-title="Annonce">
+              <div class="msg-grid">
+                <label class="lab">
+                  <span>Message de lancement</span>
+                  <textarea id="bet-msg-announce" rows="3" maxlength="500" class="auto-textarea"></textarea>
+                  <small class="hint">
+                    Champs : <code>[objet]</code>, <code>[commande_vote]</code>,
+                    <code>[mise_min]</code>, <code>[points]</code>, <code>[duree]</code>. Ce qui est entre
+                    <code>{</code> et <code>}</code> n'apparaît que si les votes ont une durée.
+                  </small>
+                </label>
+              </div>
+            </div>
+
+            <div class="subpanel" data-title="Fin des votes">
+              <div class="msg-grid">
+                <label class="lab">
+                  <span>Récapitulatif</span>
+                  <textarea id="bet-msg-recap" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                  <small class="hint">Champs : <code>[cotes]</code>, <code>[objet]</code>, <code>[total]</code> (cagnotte)</small>
+                </label>
+                <label class="lab">
+                  <span>Sans aucun vote</span>
+                  <textarea id="bet-msg-recap-empty" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+              </div>
+            </div>
+
+            <div class="subpanel" data-title="Gagnants">
+              <p class="hint">
+                Champs : <code>[total]</code>, <code>[points]</code>, <code>[gagnant]</code> (le plus gros
+                parieur), <code>[second]</code>, <code>[autres]</code> (nombre d'autres gagnants),
+                <code>[lettre]</code>, <code>[reponse]</code> (la réponse gagnante), <code>[objet]</code>
+              </p>
+              <div class="msg-grid">
+                <label class="lab">
+                  <span>Un seul gagnant</span>
+                  <textarea id="bet-msg-win-one" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+                <label class="lab">
+                  <span>Deux gagnants</span>
+                  <textarea id="bet-msg-win-two" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+                <label class="lab">
+                  <span>Plus de deux gagnants</span>
+                  <textarea id="bet-msg-win-many" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+                <label class="lab">
+                  <span>Personne sur la bonne réponse (tout est rendu)</span>
+                  <textarea id="bet-msg-refunded" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+                <label class="lab">
+                  <span>Pari terminé sans aucun vote</span>
+                  <textarea id="bet-msg-none" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                </label>
+              </div>
+            </div>
+
+            <div class="subpanel" data-title="Annulation">
+              <label class="lab">
+                <span>Pari annulé</span>
+                <textarea id="bet-msg-cancelled" rows="2" maxlength="500" class="auto-textarea"></textarea>
+                <small class="hint">Champs : <code>[total]</code> (points rendus), <code>[points]</code>, <code>[objet]</code></small>
+              </label>
+            </div>
+          </div>
+
+          <div class="card-foot">
+            <button id="bet-save-messages">Enregistrer</button>
+            <button id="bet-reset-messages" class="secondary">Remettre les messages par défaut</button>
+            <span id="bet-messages-status" class="hint"></span>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -2277,3 +2277,80 @@ button.info-btn[aria-expanded="true"] {
   opacity: 0.55;
 }
 
+/* Onglet Jeux : fenêtres ouvertes par des boutons (Overlay OBS, réglages, messages). */
+.modal.xwide {
+  width: min(1120px, 100%);
+  margin: auto;
+}
+
+.head-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+
+/* --- Overlay OBS : aperçu (vraie page de l'overlay dans un cadre) et boutons d'étapes --- */
+.card-head .head-btns {
+  margin-left: auto;
+}
+
+.ov-left {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ov-left .ov-stage {
+  position: static;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ov-frame {
+  display: block;
+  width: 100%;
+  height: 520px;
+  border: 0;
+  background: transparent;
+  color-scheme: light; /* sinon le cadre prend un fond opaque */
+}
+
+.pv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-kind {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sf2);
+}
+
+.pv-kind button {
+  padding: 3px 14px;
+  background: transparent;
+  color: var(--mu);
+  font-size: 0.85rem;
+}
+
+.pv-kind button[aria-pressed="true"] {
+  background: var(--ac);
+  color: var(--on);
+}
+
+#ov-copy-status:empty {
+  display: none;
+}
+
+.group-title .info-btn {
+  vertical-align: middle;
+  margin-left: 4px;
+}
